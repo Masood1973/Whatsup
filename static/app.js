@@ -275,8 +275,8 @@ document.getElementById('btn-signin').onclick = doSignIn;
 document.getElementById('btn-signup').onclick = doSignUp;
 document.getElementById('btn-refresh').onclick = loadContacts;
 document.getElementById('btn-back').onclick = function() {
-document.getElementById('sidebar').classList.remove('mobile-hidden');
-document.getElementById('chat-area').classList.remove('mobile-active');
+    document.getElementById('sidebar').classList.remove('mobile-hidden');
+    document.getElementById('chat-area').classList.remove('mobile-active');
 };
 document.getElementById('btn-photo').onclick = function() { document.getElementById('photo-input').click(); };
 document.getElementById('photo-input').onchange = sendPhotoMsg;
@@ -286,8 +286,8 @@ document.getElementById('msg-input').onkeypress = function(e) { if (e.key === 'E
 document.getElementById('btn-audio').onclick = function() { initiateCall(false); };
 document.getElementById('btn-video').onclick = function() { initiateCall(true); };
 document.getElementById('btn-accept').onclick = function() {
-document.getElementById('incoming-call-banner').style.display = 'none';
-if (incomingCallData) launchZegoCall(incomingCallData.roomID, incomingCallData.isVideo);
+    document.getElementById('incoming-call-banner').style.display = 'none';
+    if (incomingCallData) launchZegoCall(incomingCallData.roomID, incomingCallData.isVideo);
 };
 document.getElementById('btn-decline').onclick = function() {
 document.getElementById('incoming-call-banner').style.display = 'none';
