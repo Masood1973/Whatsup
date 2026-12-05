@@ -235,7 +235,12 @@ input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;backgro
 <div id="zego-container"></div>
 <script>
 var socket = (typeof io !== 'undefined') ? io() : null;
-var currentUser = null, activeContact = null, mediaRecorder = null, audioChunks = [], isRecording = false, incomingCallData = null;
+var currentUser = null;
+var activeContact = null;
+var mediaRecorder = null;
+var audioChunks = new Array();
+var isRecording = false;
+var incomingCallData = null;
 var ZEGO_APP_ID = Number("ZEGO_ID_PLACEHOLDER") || 0;
 var ZEGO_SERVER_SECRET = "ZEGO_SEC_PLACEHOLDER";
 
@@ -258,34 +263,52 @@ async function handleSignUp() {
     var phone = document.getElementById('up-phone').value.trim();
     var password = document.getElementById('up-pass').value.trim();
     if (!name || !phone || !password) return alert("Naam, Number aur Password teeno likhein!");
-    var btn = document.getElementById('signup-btn'); btn.innerText = "Creating..."; btn.disabled = true;
+    var btn = document.getElementById('signup-btn');
+    btn.innerText = "Creating...";
+    btn.disabled = true;
     try {
         var res = await fetch('/api/signup', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name, phone:phone, password:password})});
         var data = await res.json();
-        btn.innerText = "Create Account (Sign Up)"; btn.disabled = false;
+        btn.innerText = "Create Account (Sign Up)";
+        btn.disabled = false;
         if (!res.ok || data.error) return alert(data.error || "Sign Up Error");
         alert(data.message);
         document.getElementById('in-phone').value = phone;
         showTab('in');
-    } catch (e) { alert("Error: " + e.message); btn.innerText = "Create Account (Sign Up)"; btn.disabled = false; }
+    } catch (e) {
+        alert("Error: " + e.message);
+        btn.innerText = "Create Account (Sign Up)";
+        btn.disabled = false;
+    }
 }
 
 async function handleSignIn() {
     var phone = document.getElementById('in-phone').value.trim();
     var password = document.getElementById('in-pass').value.trim();
     if (!phone || !password) return alert("Mobile Number aur Password likhein!");
-    var btn = document.getElementById('signin-btn'); btn.innerText = "Signing In..."; btn.disabled = true;
+    var btn = document.getElementById('signin-btn');
+    btn.innerText = "Signing In...";
+    btn.disabled = true;
     try {
         var res = await fetch('/api/signin', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:phone, password:password})});
         var data = await res.json();
-        if (!res.ok || data.error) { alert(data.error || "Sign In Error"); btn.innerText = "Sign In"; btn.disabled = false; return; }
+        if (!res.ok || data.error) {
+            alert(data.error || "Sign In Error");
+            btn.innerText = "Sign In";
+            btn.disabled = false;
+            return;
+        }
         currentUser = data.user;
         document.getElementById('display-my-name').innerText = currentUser.name;
         document.getElementById('auth-screen').style.display = 'none';
         document.getElementById('app-screen').style.display = 'flex';
         if (socket) socket.emit('join', {phone: currentUser.phone});
         renderContacts(data.contacts);
-    } catch (e) { alert("Error: " + e.message); btn.innerText = "Sign In"; btn.disabled = false; }
+    } catch (e) {
+        alert("Error: " + e.message);
+        btn.innerText = "Sign In";
+        btn.disabled = false;
+    }
 }
 
 async function refreshContacts() {
@@ -295,11 +318,16 @@ async function refreshContacts() {
 }
 
 function renderContacts(contacts) {
-    var list = document.getElementById('contact-list'); list.innerHTML = '';
-    if (!contacts || contacts.length === 0) { list.innerHTML = '<p style="padding:20px;color:#8696a0">Koi aur user nahi mila. Doosre mobile se Sign Up karein!</p>'; return; }
+    var list = document.getElementById('contact-list');
+    list.innerHTML = '';
+    if (!contacts || contacts.length === 0) {
+        list.innerHTML = '<p style="padding:20px;color:#8696a0">Koi aur user nahi mila. Doosre mobile se Sign Up karein!</p>';
+        return;
+    }
     contacts.forEach(function(c) {
-        var div = document.createElement('div'); div.className = 'contact-item';
-        div.innerHTML = '<div class="avatar">' + c.name[0].toUpperCase() + '</div><div><strong>' + c.name + '</strong><br><small style="color:#8696a0">' + c.phone + '</small></div>';
+        var div = document.createElement('div');
+        div.className = 'contact-item';
+        div.innerHTML = '<div class="avatar">' + c.name.charAt(0).toUpperCase() + '</div><div><strong>' + c.name + '</strong><br><small style="color:#8696a0">' + c.phone + '</small></div>';
         div.onclick = function() { openChat(c); };
         list.appendChild(div);
     });
@@ -314,7 +342,8 @@ async function openChat(contact) {
     document.getElementById('chat-area').classList.add('mobile-active');
     var res = await fetch('/api/messages/' + currentUser.phone + '/' + contact.phone);
     var msgs = await res.json();
-    var box = document.getElementById('messages-box'); box.innerHTML = '';
+    var box = document.getElementById('messages-box');
+    box.innerHTML = '';
     msgs.forEach(appendMessage);
 }
 
@@ -333,7 +362,8 @@ function appendMessage(msg) {
     else if (msg.msg_type === 'image') bodyHtml = '<img src="' + msg.content + '"><a href="' + msg.content.replace('/upload/','/upload/fl_attachment/') + '" target="_blank" class="download-link">⬇️ Download Photo</a>';
     else if (msg.msg_type === 'audio') bodyHtml = '<audio controls src="' + msg.content + '" style="max-width:220px"></audio>';
     div.innerHTML = bodyHtml + '<div class="msg-time">' + (msg.time || 'Now') + '</div>';
-    box.appendChild(div); box.scrollTop = box.scrollHeight;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
 }
 
 if (socket) {
@@ -355,7 +385,9 @@ function sendText() {
 async function uploadPhoto() {
     var fi = document.getElementById('photo-input');
     if (!fi.files.length || !activeContact) return;
-    var fd = new FormData(); fd.append('file', fi.files[0]); fd.append('type', 'image');
+    var fd = new FormData();
+    fd.append('file', fi.files.item(0));
+    fd.append('type', 'image');
     var res = await fetch('/api/upload', {method:'POST', body:fd});
     var data = await res.json();
     if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'image', content:data.url});
@@ -364,26 +396,38 @@ async function uploadPhoto() {
 }
 
 async function toggleRecording() {
-    var btn = document.getElementById('mic-btn'), st = document.getElementById('recording-status');
+    var btn = document.getElementById('mic-btn');
+    var st = document.getElementById('recording-status');
     if (!isRecording) {
         try {
             var stream = await navigator.mediaDevices.getUserMedia({audio:true});
-            mediaRecorder = new MediaRecorder(stream); audioChunks = [];
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = new Array();
             mediaRecorder.ondataavailable = function(e) { audioChunks.push(e.data); };
             mediaRecorder.onstop = async function() {
-                var fd = new FormData(); fd.append('file', new Blob(audioChunks, {type:'audio/webm'}), 'voice.webm'); fd.append('type', 'video');
+                var fd = new FormData();
+                fd.append('file', new Blob(audioChunks, {type:'audio/webm'}), 'voice.webm');
+                fd.append('type', 'video');
                 var res = await fetch('/api/upload', {method:'POST', body:fd});
                 var data = await res.json();
                 if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'audio', content:data.url});
             };
-            mediaRecorder.start(); isRecording = true; btn.innerText = '⏹️'; st.style.display = 'inline';
+            mediaRecorder.start();
+            isRecording = true;
+            btn.innerText = '⏹️';
+            st.style.display = 'inline';
         } catch (e) { alert("Mic permission allow karein!"); }
-    } else { mediaRecorder.stop(); isRecording = false; btn.innerText = '🎤'; st.style.display = 'none'; }
+    } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        btn.innerText = '🎤';
+        st.style.display = 'none';
+    }
 }
 
 function startCall(isVideo) {
     if (!activeContact || !socket) return;
-    var roomID = [currentUser.phone, activeContact.phone].sort().join('_');
+    var roomID = (currentUser.phone < activeContact.phone) ? (currentUser.phone + '_' + activeContact.phone) : (activeContact.phone + '_' + currentUser.phone);
     socket.emit('call_invite', {sender:currentUser.phone, sender_name:currentUser.name, receiver:activeContact.phone, roomID:roomID, isVideo:isVideo});
     joinZegoRoom(roomID, isVideo);
 }
@@ -400,11 +444,12 @@ function declineCall() {
 
 function joinZegoRoom(roomID, isVideo) {
     if (typeof ZegoUIKitPrebuilt === 'undefined') return alert("ZegoCloud SDK load nahi hua!");
-    var c = document.getElementById('zego-container'); c.style.display = 'block';
+    var c = document.getElementById('zego-container');
+    c.style.display = 'block';
     var token = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
     var zp = ZegoUIKitPrebuilt.create(token);
     zp.joinRoom({container:c, scenario:{mode:ZegoUIKitPrebuilt.OneONoneCall}, turnOnCameraWhenJoining:isVideo, turnOnMicrophoneWhenJoining:true, showMyCameraToggleButton:isVideo, onLeaveRoom:function(){c.style.display='none';c.innerHTML='';}});
 }
 </script>
 </body>
-</html>"""
+
