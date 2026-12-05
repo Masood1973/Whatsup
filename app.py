@@ -56,7 +56,7 @@ except Exception as e:
 def index():
     zego_app_id = os.environ.get('ZEGO_APP_ID', '0')
     zego_server_secret = os.environ.get('ZEGO_SERVER_SECRET', '')
-    return render_template('index.html', zego_app_id=zego_app_id, zego_server_secret=zego_server_secret)
+    return render_template('index1.html', zego_app_id=zego_app_id, zego_server_secret=zego_server_secret)
 
 @app.route('/api/login', methods=['POST'])
 def login():
