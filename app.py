@@ -40,7 +40,85 @@ try:
 except Exception as e:
     print("DB Error:", e)
 
-HTML_CODE = '''<!DOCTYPE html>
+@app.route('/api/login', methods=['POST'])
+def login():
+    try:
+        data = request.json
+        phone = data.get('phone', '').strip()
+        name = data.get('name', '').strip()
+        if not phone or not name:
+            return jsonify({'error': 'Phone aur Naam zaroori hain'}), 400
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("INSERT INTO users (phone, name) VALUES (%s, %s) ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name;", (phone, name))
+        conn.commit()
+        cur.execute("SELECT phone, name FROM users WHERE phone != %s;", (phone,))
+        users = cur.fetchall()
+        cur.close()
+        conn.close()
+        return jsonify({'user': {'phone': phone, 'name': name}, 'contacts': users})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/contacts/<phone>')
+def get_contacts(phone):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT phone, name FROM users WHERE phone != %s;", (phone,))
+    users = cur.fetchall()
+    cur.close()
+    conn.close()
+    return jsonify(users)
+
+@app.route('/api/messages/<user1>/<user2>')
+def get_messages(user1, user2):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id, sender, receiver, msg_type, content, TO_CHAR(created_at, 'HH24:MI') as time FROM messages WHERE (sender = %s AND receiver = %s) OR (sender = %s AND receiver = %s) ORDER BY id ASC;", (user1, user2, user2, user1))
+    msgs = cur.fetchall()
+    cur.close()
+    conn.close()
+    return jsonify(msgs)
+
+@app.route('/api/upload', methods=['POST'])
+def upload_media():
+    if 'file' not in request.files:
+        return jsonify({'error': 'No file'}), 400
+    file = request.files['file']
+    resource_type = request.form.get('type', 'auto')
+    try:
+        res = cloudinary.uploader.upload(file, resource_type=resource_type)
+        return jsonify({'url': res['secure_url']})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@socketio.on('join')
+def on_join(data):
+    join_room(data['phone'])
+
+@socketio.on('send_message')
+def handle_message(data):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("INSERT INTO messages (sender, receiver, msg_type, content) VALUES (%s, %s, %s, %s) RETURNING TO_CHAR(created_at, 'HH24:MI') as time;", (data['sender'], data['receiver'], data['msg_type'], data['content']))
+    time_str = cur.fetchone()['time']
+    conn.commit()
+    cur.close()
+    conn.close()
+    payload = {'sender': data['sender'], 'receiver': data['receiver'], 'msg_type': data['msg_type'], 'content': data['content'], 'time': time_str}
+    emit('receive_message', payload, room=data['receiver'])
+    emit('receive_message', payload, room=data['sender'])
+
+@socketio.on('call_invite')
+def handle_call(data):
+    emit('incoming_call', data, room=data['receiver'])
+
+@app.route('/')
+def index():
+    z_id = os.environ.get('ZEGO_APP_ID', '0')
+    z_sec = os.environ.get('ZEGO_SERVER_SECRET', '')
+    return HTML_CODE.replace('ZEGO_ID_PLACEHOLDER', str(z_id)).replace('ZEGO_SEC_PLACEHOLDER', str(z_sec))
+HTML_CODE = """<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
@@ -115,8 +193,8 @@ button{width:100%;padding:12px;background:#00a884;color:#111b21;font-weight:bold
 <script>
 var socket = (typeof io !== 'undefined') ? io() : null;
 var currentUser = null, activeContact = null, mediaRecorder = null, audioChunks = [], isRecording = false, incomingCallData = null;
-var ZEGO_APP_ID = Number("__ZEGO_APP_ID__") || 0;
-var ZEGO_SERVER_SECRET = "__ZEGO_SERVER_SECRET__";
+var ZEGO_APP_ID = Number("ZEGO_ID_PLACEHOLDER") || 0;
+var ZEGO_SERVER_SECRET = "ZEGO_SEC_PLACEHOLDER";
 
 async function loginUser() {
     var name = document.getElementById('my-name').value.trim();
@@ -177,30 +255,33 @@ function appendMessage(msg) {
     if (msg.msg_type === 'text') bodyHtml = '<div>' + msg.content + '</div>';
     else if (msg.msg_type === 'image') bodyHtml = '<img src="' + msg.content + '"><a href="' + msg.content.replace('/upload/','/upload/fl_attachment/') + '" target="_blank" class="download-link">⬇️ Download Photo</a>';
     else if (msg.msg_type === 'audio') bodyHtml = '<audio controls src="' + msg.content + '" style="max-width:220px"></audio>';
-div.innerHTML = bodyHtml + '' + (msg.time || 'Now') + '';
-box.appendChild(div); box.scrollTop = box.scrollHeight;
+    div.innerHTML = bodyHtml + '<div class="msg-time">' + (msg.time || 'Now') + '</div>';
+    box.appendChild(div); box.scrollTop = box.scrollHeight;
 }
+
 if (socket) {
-socket.on('receive_message', appendMessage);
-socket.on('incoming_call', function(data) {
-incomingCallData = data;
-document.getElementById('caller-text').innerText = '📞 ' + data.sender_name + ' (' + (data.isVideo ? 'Video' : 'Audio') + ' Call)';
-document.getElementById('incoming-call-banner').style.display = 'block';
-});
+    socket.on('receive_message', appendMessage);
+    socket.on('incoming_call', function(data) {
+        incomingCallData = data;
+        document.getElementById('caller-text').innerText = '📞 ' + data.sender_name + ' (' + (data.isVideo ? 'Video' : 'Audio') + ' Call)';
+        document.getElementById('incoming-call-banner').style.display = 'block';
+    });
 }
+
 function sendText() {
-var input = document.getElementById('msg-input');
-if (!input.value.trim() || !activeContact || !socket) return;
-socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'text', content:input.value.trim()});
-input.value = '';
+    var input = document.getElementById('msg-input');
+    if (!input.value.trim() || !activeContact || !socket) return;
+    socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'text', content:input.value.trim()});
+    input.value = '';
 }
+
 async function uploadPhoto() {
-var fi = document.getElementById('photo-input');
-if (!fi.files.length || !activeContact) return;
-var fd = new FormData(); fd.append('file', fi.files[0]); fd.append('type', 'image');
-var res = await fetch('/api/upload', {method:'POST', body:fd});
-var data = await res.json();
-if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'image', content:data.url});
+    var fi = document.getElementById('photo-input');
+    if (!fi.files.length || !activeContact) return;
+    var fd = new FormData(); fd.append('file', fi.files[0]); fd.append('type', 'image');
+    var res = await fetch('/api/upload', {method:'POST', body:fd});
+    var data = await res.json();
+    if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'image', content:data.url});
 else alert("Upload fail: " + (data.error || "Check Cloudinary"));
 fi.value = '';
 }
@@ -248,78 +329,7 @@ document.getElementById('accept-call-btn').onclick = function() { document.getEl
 document.getElementById('decline-call-btn').onclick = function() { document.getElementById('incoming-call-banner').style.display = 'none'; incomingCallData = null; };
 
 
-'''
-@app.route('/')
-def index():
-z_id = os.environ.get('ZEGO_APP_ID', '0')
-z_sec = os.environ.get('ZEGO_SERVER_SECRET', '')
-return HTML_CODE.replace('ZEGO_APP_ID', str(z_id)).replace('ZEGO_SERVER_SECRET', str(z_sec))
-@app.route('/api/login', methods=['POST'])
-def login():
-try:
-data = request.json
-phone = data.get('phone', '').strip()
-name = data.get('name', '').strip()
-if not phone or not name:
-return jsonify({'error': 'Phone aur Naam zaroori hain'}), 400
-conn = get_db()
-cur = conn.cursor()
-cur.execute("INSERT INTO users (phone, name) VALUES (%s, %s) ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name;", (phone, name))
-conn.commit()
-cur.execute("SELECT phone, name FROM users WHERE phone != %s;", (phone,))
-users = cur.fetchall()
-cur.close()
-conn.close()
-return jsonify({'user': {'phone': phone, 'name': name}, 'contacts': users})
-except Exception as e:
-return jsonify({'error': str(e)}), 500
-@app.route('/api/contacts/')
-def get_contacts(phone):
-conn = get_db()
-cur = conn.cursor()
-cur.execute("SELECT phone, name FROM users WHERE phone != %s;", (phone,))
-users = cur.fetchall()
-cur.close()
-conn.close()
-return jsonify(users)
-@app.route('/api/messages//')
-def get_messages(user1, user2):
-conn = get_db()
-cur = conn.cursor()
-cur.execute("SELECT id, sender, receiver, msg_type, content, TO_CHAR(created_at, 'HH24:MI') as time FROM messages WHERE (sender = %s AND receiver = %s) OR (sender = %s AND receiver = %s) ORDER BY id ASC;", (user1, user2, user2, user1))
-msgs = cur.fetchall()
-cur.close()
-conn.close()
-return jsonify(msgs)
-@app.route('/api/upload', methods=['POST'])
-def upload_media():
-if 'file' not in request.files:
-return jsonify({'error': 'No file'}), 400
-file = request.files['file']
-resource_type = request.form.get('type', 'auto')
-try:
-res = cloudinary.uploader.upload(file, resource_type=resource_type)
-return jsonify({'url': res['secure_url']})
-except Exception as e:
-return jsonify({'error': str(e)}), 500
-@socketio.on('join')
-def on_join(data):
-join_room(data['phone'])
-@socketio.on('send_message')
-def handle_message(data):
-conn = get_db()
-cur = conn.cursor()
-cur.execute("INSERT INTO messages (sender, receiver, msg_type, content) VALUES (%s, %s, %s, %s) RETURNING TO_CHAR(created_at, 'HH24:MI') as time;", (data['sender'], data['receiver'], data['msg_type'], data['content']))
-time_str = cur.fetchone()['time']
-conn.commit()
-cur.close()
-conn.close()
-payload = {'sender': data['sender'], 'receiver': data['receiver'], 'msg_type': data['msg_type'], 'content': data['content'], 'time': time_str}
-emit('receive_message', payload, room=data['receiver'])
-emit('receive_message', payload, room=data['sender'])
-@socketio.on('call_invite')
-def handle_call(data):
-emit('incoming_call', data, room=data['receiver'])
+"""
 if name == 'main':
 port = int(os.environ.get('PORT', 5000))
 socketio.run(app, host='0.0.0.0', port=port)
