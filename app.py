@@ -140,8 +140,6 @@ def handle_message(data):
 @socketio.on('call_invite')
 def handle_call(data):
     emit('incoming_call', data, room=data['receiver'])
-
-
 HTML_CODE = r"""<!DOCTYPE html>
 <html>
 <head>
@@ -322,135 +320,125 @@ function renderContacts(contacts) {
     }
     contacts.forEach(function(c) {
         var div = document.createElement('div');
-        div.className = 'contact-item';
-        div.innerHTML = '<div class="avatar">' + c.name.charAt(0).toUpperCase() + '</div><div><strong>' + c.name + '</strong><br><small style="color:#8696a0">' + c.phone + '</small></div>';
-        div.onclick = function() { openChat(c); };
-        list.appendChild(div);
-    });
+div.className = 'contact-item';
+div.innerHTML = '' + c.name.charAt(0).toUpperCase() + '' + c.name + '
+' + c.phone + '';
+div.onclick = function() { openChat(c); };
+list.appendChild(div);
+});
 }
-
 async function openChat(contact) {
-    activeContact = contact;
-    document.getElementById('chat-with-name').innerText = contact.name;
-    document.getElementById('call-controls').style.display = 'flex';
-    document.getElementById('input-bar').style.display = 'flex';
-    document.getElementById('sidebar').classList.add('mobile-hidden');
-    document.getElementById('chat-area').classList.add('mobile-active');
-    var res = await fetch('/api/messages/' + currentUser.phone + '/' + contact.phone);
-    var msgs = await res.json();
-    var box = document.getElementById('messages-box');
-    box.innerHTML = '';
-    msgs.forEach(appendMessage);
+activeContact = contact;
+document.getElementById('chat-with-name').innerText = contact.name;
+document.getElementById('call-controls').style.display = 'flex';
+document.getElementById('input-bar').style.display = 'flex';
+document.getElementById('sidebar').classList.add('mobile-hidden');
+document.getElementById('chat-area').classList.add('mobile-active');
+var res = await fetch('/api/messages/' + currentUser.phone + '/' + contact.phone);
+var msgs = await res.json();
+var box = document.getElementById('messages-box');
+box.innerHTML = '';
+msgs.forEach(appendMessage);
 }
-
 function backToContacts() {
-    document.getElementById('sidebar').classList.remove('mobile-hidden');
-    document.getElementById('chat-area').classList.remove('mobile-active');
+document.getElementById('sidebar').classList.remove('mobile-hidden');
+document.getElementById('chat-area').classList.remove('mobile-active');
 }
-
 function appendMessage(msg) {
-    if (!activeContact || (msg.sender !== activeContact.phone && msg.receiver !== activeContact.phone)) return;
-    var box = document.getElementById('messages-box');
-    var div = document.createElement('div');
-    div.className = 'msg ' + (msg.sender === currentUser.phone ? 'sent' : 'received');
-    var bodyHtml = '';
-    if (msg.msg_type === 'text') bodyHtml = '<div>' + msg.content + '</div>';
-    else if (msg.msg_type === 'image') bodyHtml = '<img src="' + msg.content + '"><a href="' + msg.content.replace('/upload/','/upload/fl_attachment/') + '" target="_blank" class="download-link">⬇️ Download Photo</a>';
-    else if (msg.msg_type === 'audio') bodyHtml = '<audio controls src="' + msg.content + '" style="max-width:220px"></audio>';
-    div.innerHTML = bodyHtml + '<div class="msg-time">' + (msg.time || 'Now') + '</div>';
-    box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
+if (!activeContact || (msg.sender !== activeContact.phone && msg.receiver !== activeContact.phone)) return;
+var box = document.getElementById('messages-box');
+var div = document.createElement('div');
+div.className = 'msg ' + (msg.sender === currentUser.phone ? 'sent' : 'received');
+var bodyHtml = '';
+if (msg.msg_type === 'text') bodyHtml = '' + msg.content + '';
+else if (msg.msg_type === 'image') bodyHtml = '⬇️ Download Photo';
+else if (msg.msg_type === 'audio') bodyHtml = '';
+div.innerHTML = bodyHtml + '' + (msg.time || 'Now') + '';
+box.appendChild(div);
+box.scrollTop = box.scrollHeight;
 }
-
 if (socket) {
-    socket.on('receive_message', appendMessage);
-    socket.on('incoming_call', function(data) {
-        incomingCallData = data;
-        document.getElementById('caller-text').innerText = '📞 ' + data.sender_name + ' (' + (data.isVideo ? 'Video' : 'Audio') + ' Call)';
-        document.getElementById('incoming-call-banner').style.display = 'block';
-    });
+socket.on('receive_message', appendMessage);
+socket.on('incoming_call', function(data) {
+incomingCallData = data;
+document.getElementById('caller-text').innerText = '📞 ' + data.sender_name + ' (' + (data.isVideo ? 'Video' : 'Audio') + ' Call)';
+document.getElementById('incoming-call-banner').style.display = 'block';
+});
 }
-
 function sendText() {
-    var input = document.getElementById('msg-input');
-    if (!input.value.trim() || !activeContact || !socket) return;
-    socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'text', content:input.value.trim()});
-    input.value = '';
+var input = document.getElementById('msg-input');
+if (!input.value.trim() || !activeContact || !socket) return;
+socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'text', content:input.value.trim()});
+input.value = '';
 }
-
 async function uploadPhoto() {
-    var fi = document.getElementById('photo-input');
-    if (!fi.files.length || !activeContact) return;
-    var fd = new FormData();
-    fd.append('file', fi.files.item(0));
-    fd.append('type', 'image');
-    var res = await fetch('/api/upload', {method:'POST', body:fd});
-    var data = await res.json();
-    if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'image', content:data.url});
-    else alert("Upload fail: " + (data.error || "Check Cloudinary"));
-    fi.value = '';
+var fi = document.getElementById('photo-input');
+if (!fi.files.length || !activeContact) return;
+var fd = new FormData();
+fd.append('file', fi.files.item(0));
+fd.append('type', 'image');
+var res = await fetch('/api/upload', {method:'POST', body:fd});
+var data = await res.json();
+if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'image', content:data.url});
+else alert("Upload fail: " + (data.error || "Check Cloudinary"));
+fi.value = '';
 }
-
 async function toggleRecording() {
-    var btn = document.getElementById('mic-btn');
-    var st = document.getElementById('recording-status');
-    if (!isRecording) {
-        try {
-            var stream = await navigator.mediaDevices.getUserMedia({audio:true});
-            mediaRecorder = new MediaRecorder(stream);
-            audioChunks = new Array();
-            mediaRecorder.ondataavailable = function(e) { audioChunks.push(e.data); };
-            mediaRecorder.onstop = async function() {
-                var fd = new FormData();
-                fd.append('file', new Blob(audioChunks, {type:'audio/webm'}), 'voice.webm');
-                fd.append('type', 'video');
-                var res = await fetch('/api/upload', {method:'POST', body:fd});
-                var data = await res.json();
-                if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'audio', content:data.url});
-            };
-            mediaRecorder.start();
-            isRecording = true;
-            btn.innerText = '⏹️';
-            st.style.display = 'inline';
-        } catch (e) { alert("Mic permission allow karein!"); }
-    } else {
-        mediaRecorder.stop();
-        isRecording = false;
-        btn.innerText = '🎤';
-        st.style.display = 'none';
-    }
+var btn = document.getElementById('mic-btn');
+var st = document.getElementById('recording-status');
+if (!isRecording) {
+try {
+var stream = await navigator.mediaDevices.getUserMedia({audio:true});
+mediaRecorder = new MediaRecorder(stream);
+audioChunks = new Array();
+mediaRecorder.ondataavailable = function(e) { audioChunks.push(e.data); };
+mediaRecorder.onstop = async function() {
+var fd = new FormData();
+fd.append('file', new Blob(audioChunks, {type:'audio/webm'}), 'voice.webm');
+fd.append('type', 'video');
+var res = await fetch('/api/upload', {method:'POST', body:fd});
+var data = await res.json();
+if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'audio', content:data.url});
+};
+mediaRecorder.start();
+isRecording = true;
+btn.innerText = '⏹️';
+st.style.display = 'inline';
+} catch (e) { alert("Mic permission allow karein!"); }
+} else {
+mediaRecorder.stop();
+isRecording = false;
+btn.innerText = '🎤';
+st.style.display = 'none';
 }
-
+}
 function startCall(isVideo) {
-    if (!activeContact || !socket) return;
-    var roomID = (currentUser.phone < activeContact.phone) ? (currentUser.phone + '_' + activeContact.phone) : (activeContact.phone + '_' + currentUser.phone);
-    socket.emit('call_invite', {sender:currentUser.phone, sender_name:currentUser.name, receiver:activeContact.phone, roomID:roomID, isVideo:isVideo});
-    joinZegoRoom(roomID, isVideo);
+if (!activeContact || !socket) return;
+var roomID = (currentUser.phone < activeContact.phone) ? (currentUser.phone + '' + activeContact.phone) : (activeContact.phone + '' + currentUser.phone);
+socket.emit('call_invite', {sender:currentUser.phone, sender_name:currentUser.name, receiver:activeContact.phone, roomID:roomID, isVideo:isVideo});
+joinZegoRoom(roomID, isVideo);
 }
-
 function acceptCall() {
-    document.getElementById('incoming-call-banner').style.display = 'none';
-    if (incomingCallData) joinZegoRoom(incomingCallData.roomID, incomingCallData.isVideo);
+document.getElementById('incoming-call-banner').style.display = 'none';
+if (incomingCallData) joinZegoRoom(incomingCallData.roomID, incomingCallData.isVideo);
 }
-
 function declineCall() {
-    document.getElementById('incoming-call-banner').style.display = 'none';
-    incomingCallData = null;
+document.getElementById('incoming-call-banner').style.display = 'none';
+incomingCallData = null;
+}
+function joinZegoRoom(roomID, isVideo) {
+if (typeof ZegoUIKitPrebuilt === 'undefined') return alert("ZegoCloud SDK load nahi hua!");
+var c = document.getElementById('zego-container');
+c.style.display = 'block';
+var token = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
+var zp = ZegoUIKitPrebuilt.create(token);
+zp.joinRoom({container:c, scenario:{mode:ZegoUIKitPrebuilt.OneONoneCall}, turnOnCameraWhenJoining:isVideo, turnOnMicrophoneWhenJoining:true, showMyCameraToggleButton:isVideo, onLeaveRoom:function(){c.style.display='none';c.innerHTML='';}});
 }
 
-function joinZegoRoom(roomID, isVideo) {
-    if (typeof ZegoUIKitPrebuilt === 'undefined') return alert("ZegoCloud SDK load nahi hua!");
-    var c = document.getElementById('zego-container');
-    c.style.display = 'block';
-    var token = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
-    var zp = ZegoUIKitPrebuilt.create(token);
-    zp.joinRoom({container:c, scenario:{mode:ZegoUIKitPrebuilt.OneONoneCall}, turnOnCameraWhenJoining:isVideo, turnOnMicrophoneWhenJoining:true, showMyCameraToggleButton:isVideo, onLeaveRoom:function(){c.style.display='none';c.innerHTML='';}});
-}
-</script>
-</body>
-</html>"""
+
+"""
 @app.route('/')
 def index():
-    z_id = os.environ.get('ZEGO_APP_ID', '0')
-    z_sec = os.environ.get('ZEGO_SERVER_SECRET', '')
-    return HTML_CODE.replace('ZEGO_ID_PLACEHOLDER', str(z_id)).replace('ZEGO_SEC_PLACEHOLDER', str(z_sec))
+z_id = os.environ.get('ZEGO_APP_ID', '0')
+z_sec = os.environ.get('ZEGO_SERVER_SECRET', '')
+return HTML_CODE.replace('ZEGO_ID_PLACEHOLDER', str(z_id)).replace('ZEGO_SEC_PLACEHOLDER', str(z_sec))
