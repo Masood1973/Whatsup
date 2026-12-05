@@ -9,7 +9,7 @@ from flask_socketio import SocketIO, emit, join_room
 import cloudinary
 import cloudinary.uploader
 
-app = Flask(__name__, template_folder='.')
+app = Flask(__name__, template_folder='.', static_folder='static', static_url_path='/static')
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'secret_2026')
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
 
