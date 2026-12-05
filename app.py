@@ -28,7 +28,7 @@ def get_db():
 def init_db():
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("CREATE TABLE IF NOT EXISTS users (phone VARCHAR(30) PRIMARY KEY, name VARCHAR(100) NOT NULL);")
+    cur.execute("CREATE TABLE IF NOT EXISTS users_auth (phone VARCHAR(30) PRIMARY KEY, name VARCHAR(100) NOT NULL, password VARCHAR(100) NOT NULL);")
     cur.execute("CREATE TABLE IF NOT EXISTS messages (id SERIAL PRIMARY KEY, sender VARCHAR(30) NOT NULL, receiver VARCHAR(30) NOT NULL, msg_type VARCHAR(20) NOT NULL, content TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);")
     conn.commit()
     cur.close()
@@ -40,23 +40,51 @@ try:
 except Exception as e:
     print("DB Error:", e)
 
-@app.route('/api/login', methods=['POST'])
-def login():
+@app.route('/api/signup', methods=['POST'])
+def signup():
     try:
         data = request.json
         phone = data.get('phone', '').strip()
         name = data.get('name', '').strip()
-        if not phone or not name:
-            return jsonify({'error': 'Phone aur Naam zaroori hain'}), 400
+        password = data.get('password', '').strip()
+        if not phone or not name or not password:
+            return jsonify({'error': 'Naam, Number aur Password teeno zaroori hain!'}), 400
         conn = get_db()
         cur = conn.cursor()
-        cur.execute("INSERT INTO users (phone, name) VALUES (%s, %s) ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name;", (phone, name))
+        cur.execute("SELECT phone FROM users_auth WHERE phone = %s;", (phone,))
+        if cur.fetchone():
+            cur.close()
+            conn.close()
+            return jsonify({'error': 'Yeh number pehle se registered hai! Sign In karein.'}), 400
+        cur.execute("INSERT INTO users_auth (phone, name, password) VALUES (%s, %s, %s);", (phone, name, password))
         conn.commit()
-        cur.execute("SELECT phone, name FROM users WHERE phone != %s;", (phone,))
+        cur.close()
+        conn.close()
+        return jsonify({'success': True, 'message': 'Account ban gaya! Ab Sign In karein.'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/signin', methods=['POST'])
+def signin():
+    try:
+        data = request.json
+        phone = data.get('phone', '').strip()
+        password = data.get('password', '').strip()
+        if not phone or not password:
+            return jsonify({'error': 'Mobile Number aur Password likhein!'}), 400
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("SELECT phone, name, password FROM users_auth WHERE phone = %s;", (phone,))
+        user = cur.fetchone()
+        if not user or user['password'] != password:
+            cur.close()
+            conn.close()
+            return jsonify({'error': 'Mobile Number ya Password ghalat hai!'}), 401
+        cur.execute("SELECT phone, name FROM users_auth WHERE phone != %s;", (phone,))
         users = cur.fetchall()
         cur.close()
         conn.close()
-        return jsonify({'user': {'phone': phone, 'name': name}, 'contacts': users})
+        return jsonify({'user': {'phone': user['phone'], 'name': user['name']}, 'contacts': users})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -64,7 +92,7 @@ def login():
 def get_contacts(phone):
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("SELECT phone, name FROM users WHERE phone != %s;", (phone,))
+    cur.execute("SELECT phone, name FROM users_auth WHERE phone != %s;", (phone,))
     users = cur.fetchall()
     cur.close()
     conn.close()
@@ -118,6 +146,7 @@ def index():
     z_id = os.environ.get('ZEGO_APP_ID', '0')
     z_sec = os.environ.get('ZEGO_SERVER_SECRET', '')
     return HTML_CODE.replace('ZEGO_ID_PLACEHOLDER', str(z_id)).replace('ZEGO_SEC_PLACEHOLDER', str(z_sec))
+
 HTML_CODE = """<!DOCTYPE html>
 <html>
 <head>
@@ -129,9 +158,12 @@ HTML_CODE = """<!DOCTYPE html>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
 body{background:#111b21;color:#e9edef;height:100vh;display:flex;justify-content:center;align-items:center}
-#login-screen{background:#202c33;padding:30px;border-radius:12px;width:90%;max-width:400px;text-align:center}
-#login-screen h2{color:#00a884;margin-bottom:20px}
-input{width:100%;padding:12px;margin:10px 0;border-radius:8px;border:none;background:#2a3942;color:#fff;font-size:16px}
+#auth-screen{background:#202c33;padding:30px;border-radius:12px;width:90%;max-width:400px;text-align:center}
+#auth-screen h2{color:#00a884;margin-bottom:15px}
+.tabs{display:flex;margin-bottom:15px;border-radius:8px;overflow:hidden;background:#111b21}
+.tab{flex:1;padding:10px;cursor:pointer;font-weight:bold;color:#8696a0}
+.tab.active{background:#00a884;color:#111b21}
+input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;background:#2a3942;color:#fff;font-size:16px}
 button{width:100%;padding:12px;background:#00a884;color:#111b21;font-weight:bold;border:none;border-radius:8px;cursor:pointer;font-size:16px;margin-top:10px}
 #app-screen{display:none;width:100%;height:100vh;max-width:1200px;background:#0b141a;overflow:hidden}
 .sidebar{width:35%;max-width:350px;background:#111b21;border-right:1px solid #2a3942;display:flex;flex-direction:column}
@@ -158,11 +190,23 @@ button{width:100%;padding:12px;background:#00a884;color:#111b21;font-weight:bold
 </style>
 </head>
 <body>
-<div id="login-screen">
+<div id="auth-screen">
 <h2>💬 My WhatsApp</h2>
-<input type="text" id="my-name" placeholder="Apna Naam Likhein">
-<input type="text" id="my-phone" placeholder="Mobile Number">
-<button id="login-btn">Start Chatting</button>
+<div class="tabs">
+<div class="tab active" id="tab-signin">Sign In</div>
+<div class="tab" id="tab-signup">Sign Up</div>
+</div>
+<div id="signin-form">
+<input type="text" id="in-phone" placeholder="Mobile Number">
+<input type="password" id="in-pass" placeholder="Password">
+<button id="signin-btn">Sign In</button>
+</div>
+<div id="signup-form" style="display:none">
+<input type="text" id="up-name" placeholder="Apna Poora Naam">
+<input type="text" id="up-phone" placeholder="Mobile Number">
+<input type="password" id="up-pass" placeholder="Naya Password Banayein">
+<button id="signup-btn">Create Account (Sign Up)</button>
+</div>
 </div>
 <div id="app-screen">
 <div class="sidebar" id="sidebar">
@@ -170,118 +214,132 @@ button{width:100%;padding:12px;background:#00a884;color:#111b21;font-weight:bold
 <div class="contact-list" id="contact-list"></div>
 </div>
 <div class="chat-area" id="chat-area">
-<div class="chat-header">
-<div style="display:flex;align-items:center;gap:10px"><button class="icon-btn" id="back-btn">⬅️</button><h3 id="chat-with-name">Select Contact</h3></div>
-<div id="call-controls" style="display:none;gap:10px"><button class="icon-btn" id="audio-call-btn">📞 Audio</button><button class="icon-btn" id="video-call-btn">📹 Video</button></div>
-</div>
-<div class="messages-box" id="messages-box"></div>
-<div class="input-bar" id="input-bar" style="display:none">
-<input type="file" id="photo-input" accept="image/*" style="display:none">
-<button class="icon-btn" id="photo-btn">📷</button>
-<button class="icon-btn" id="mic-btn">🎤</button>
-<span id="recording-status" style="color:#ff5252;display:none">🔴 Rec...</span>
-<input type="text" id="msg-input" placeholder="Type a message...">
-<button class="icon-btn" id="send-btn">➤</button>
-</div>
-</div>
-</div>
-<div id="incoming-call-banner">
-<h4 id="caller-text" style="margin-bottom:10px">Incoming Call...</h4>
-<div style="display:flex;gap:10px"><button style="background:#00a884" id="accept-call-btn">Accept</button><button style="background:#ff5252;color:#fff" id="decline-call-btn">Decline</button></div>
-</div>
-<div id="zego-container"></div>
-<script>
+⬅️Select Contact
+📞 Audio📹 Video
+
+
+
+
+📷
+🎤
+🔴 Rec...
+
+➤
+
+
+
+
+Incoming Call...
+AcceptDecline
+
+
+
 var socket = (typeof io !== 'undefined') ? io() : null;
 var currentUser = null, activeContact = null, mediaRecorder = null, audioChunks = [], isRecording = false, incomingCallData = null;
 var ZEGO_APP_ID = Number("ZEGO_ID_PLACEHOLDER") || 0;
 var ZEGO_SERVER_SECRET = "ZEGO_SEC_PLACEHOLDER";
-
-async function loginUser() {
-    var name = document.getElementById('my-name').value.trim();
-    var phone = document.getElementById('my-phone').value.trim();
-    if (!name || !phone) return alert("Naam aur Phone number dono likhein!");
-    var btn = document.getElementById('login-btn');
-    btn.innerText = "Connecting..."; btn.disabled = true;
-    try {
-        var res = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name, phone:phone})});
-        var data = await res.json();
-        if (!res.ok || data.error) { alert("Error: " + (data.error || "Server Error")); btn.innerText = "Start Chatting"; btn.disabled = false; return; }
-        currentUser = data.user;
-        document.getElementById('display-my-name').innerText = currentUser.name;
-        document.getElementById('login-screen').style.display = 'none';
-        document.getElementById('app-screen').style.display = 'flex';
-        if (socket) socket.emit('join', {phone: currentUser.phone});
-        renderContacts(data.contacts);
-    } catch (e) { alert("Error: " + e.message); btn.innerText = "Start Chatting"; btn.disabled = false; }
+document.getElementById('tab-signin').onclick = function() {
+this.classList.add('active'); document.getElementById('tab-signup').classList.remove('active');
+document.getElementById('signin-form').style.display = 'block'; document.getElementById('signup-form').style.display = 'none';
+};
+document.getElementById('tab-signup').onclick = function() {
+this.classList.add('active'); document.getElementById('tab-signin').classList.remove('active');
+document.getElementById('signup-form').style.display = 'block'; document.getElementById('signin-form').style.display = 'none';
+};
+async function handleSignUp() {
+var name = document.getElementById('up-name').value.trim();
+var phone = document.getElementById('up-phone').value.trim();
+var password = document.getElementById('up-pass').value.trim();
+if (!name || !phone || !password) return alert("Naam, Number aur Password teeno likhein!");
+var btn = document.getElementById('signup-btn'); btn.innerText = "Creating..."; btn.disabled = true;
+try {
+var res = await fetch('/api/signup', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name, phone:phone, password:password})});
+var data = await res.json();
+btn.innerText = "Create Account (Sign Up)"; btn.disabled = false;
+if (!res.ok || data.error) return alert(data.error || "Sign Up Error");
+alert(data.message);
+document.getElementById('in-phone').value = phone;
+document.getElementById('tab-signin').click();
+} catch (e) { alert("Error: " + e.message); btn.innerText = "Create Account (Sign Up)"; btn.disabled = false; }
 }
-
+async function handleSignIn() {
+var phone = document.getElementById('in-phone').value.trim();
+var password = document.getElementById('in-pass').value.trim();
+if (!phone || !password) return alert("Mobile Number aur Password likhein!");
+var btn = document.getElementById('signin-btn'); btn.innerText = "Signing In..."; btn.disabled = true;
+try {
+var res = await fetch('/api/signin', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:phone, password:password})});
+var data = await res.json();
+if (!res.ok || data.error) { alert(data.error || "Sign In Error"); btn.innerText = "Sign In"; btn.disabled = false; return; }
+currentUser = data.user;
+document.getElementById('display-my-name').innerText = currentUser.name;
+document.getElementById('auth-screen').style.display = 'none';
+document.getElementById('app-screen').style.display = 'flex';
+if (socket) socket.emit('join', {phone: currentUser.phone});
+renderContacts(data.contacts);
+} catch (e) { alert("Error: " + e.message); btn.innerText = "Sign In"; btn.disabled = false; }
+}
 async function refreshContacts() {
-    if (!currentUser) return;
-    var res = await fetch('/api/contacts/' + currentUser.phone);
-    renderContacts(await res.json());
+if (!currentUser) return;
+var res = await fetch('/api/contacts/' + currentUser.phone);
+renderContacts(await res.json());
 }
-
 function renderContacts(contacts) {
-    var list = document.getElementById('contact-list');
-    list.innerHTML = '';
-    if (!contacts || contacts.length === 0) { list.innerHTML = '<p style="padding:20px;color:#8696a0">Koi aur user nahi mila. Doosre mobile se login karein!</p>'; return; }
-    contacts.forEach(function(c) {
-        var div = document.createElement('div'); div.className = 'contact-item';
-        div.innerHTML = '<div class="avatar">' + c.name[0].toUpperCase() + '</div><div><strong>' + c.name + '</strong><br><small style="color:#8696a0">' + c.phone + '</small></div>';
-        div.onclick = function() { openChat(c); };
-        list.appendChild(div);
-    });
+var list = document.getElementById('contact-list'); list.innerHTML = '';
+if (!contacts || contacts.length === 0) { list.innerHTML = 'Koi aur user nahi mila. Doosre mobile se Sign Up karein!'; return; }
+contacts.forEach(function(c) {
+var div = document.createElement('div'); div.className = 'contact-item';
+div.innerHTML = '' + c.name[0].toUpperCase() + '' + c.name + '
+' + c.phone + '';
+div.onclick = function() { openChat(c); };
+list.appendChild(div);
+});
 }
-
 async function openChat(contact) {
-    activeContact = contact;
-    document.getElementById('chat-with-name').innerText = contact.name;
-    document.getElementById('call-controls').style.display = 'flex';
-    document.getElementById('input-bar').style.display = 'flex';
-    document.getElementById('sidebar').classList.add('mobile-hidden');
-    document.getElementById('chat-area').classList.add('mobile-active');
-    var res = await fetch('/api/messages/' + currentUser.phone + '/' + contact.phone);
-    var msgs = await res.json();
-    var box = document.getElementById('messages-box'); box.innerHTML = '';
-    msgs.forEach(appendMessage);
+activeContact = contact;
+document.getElementById('chat-with-name').innerText = contact.name;
+document.getElementById('call-controls').style.display = 'flex';
+document.getElementById('input-bar').style.display = 'flex';
+document.getElementById('sidebar').classList.add('mobile-hidden');
+document.getElementById('chat-area').classList.add('mobile-active');
+var res = await fetch('/api/messages/' + currentUser.phone + '/' + contact.phone);
+var msgs = await res.json();
+var box = document.getElementById('messages-box'); box.innerHTML = '';
+msgs.forEach(appendMessage);
 }
-
 function appendMessage(msg) {
-    if (!activeContact || (msg.sender !== activeContact.phone && msg.receiver !== activeContact.phone)) return;
-    var box = document.getElementById('messages-box');
-    var div = document.createElement('div');
-    div.className = 'msg ' + (msg.sender === currentUser.phone ? 'sent' : 'received');
-    var bodyHtml = '';
-    if (msg.msg_type === 'text') bodyHtml = '<div>' + msg.content + '</div>';
-    else if (msg.msg_type === 'image') bodyHtml = '<img src="' + msg.content + '"><a href="' + msg.content.replace('/upload/','/upload/fl_attachment/') + '" target="_blank" class="download-link">⬇️ Download Photo</a>';
-    else if (msg.msg_type === 'audio') bodyHtml = '<audio controls src="' + msg.content + '" style="max-width:220px"></audio>';
-    div.innerHTML = bodyHtml + '<div class="msg-time">' + (msg.time || 'Now') + '</div>';
-    box.appendChild(div); box.scrollTop = box.scrollHeight;
+if (!activeContact || (msg.sender !== activeContact.phone && msg.receiver !== activeContact.phone)) return;
+var box = document.getElementById('messages-box');
+var div = document.createElement('div');
+div.className = 'msg ' + (msg.sender === currentUser.phone ? 'sent' : 'received');
+var bodyHtml = '';
+if (msg.msg_type === 'text') bodyHtml = '' + msg.content + '';
+else if (msg.msg_type === 'image') bodyHtml = '⬇️ Download Photo';
+else if (msg.msg_type === 'audio') bodyHtml = '';
+div.innerHTML = bodyHtml + '' + (msg.time || 'Now') + '';
+box.appendChild(div); box.scrollTop = box.scrollHeight;
 }
-
 if (socket) {
-    socket.on('receive_message', appendMessage);
-    socket.on('incoming_call', function(data) {
-        incomingCallData = data;
-        document.getElementById('caller-text').innerText = '📞 ' + data.sender_name + ' (' + (data.isVideo ? 'Video' : 'Audio') + ' Call)';
-        document.getElementById('incoming-call-banner').style.display = 'block';
-    });
+socket.on('receive_message', appendMessage);
+socket.on('incoming_call', function(data) {
+incomingCallData = data;
+document.getElementById('caller-text').innerText = '📞 ' + data.sender_name + ' (' + (data.isVideo ? 'Video' : 'Audio') + ' Call)';
+document.getElementById('incoming-call-banner').style.display = 'block';
+});
 }
-
 function sendText() {
-    var input = document.getElementById('msg-input');
-    if (!input.value.trim() || !activeContact || !socket) return;
-    socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'text', content:input.value.trim()});
-    input.value = '';
+var input = document.getElementById('msg-input');
+if (!input.value.trim() || !activeContact || !socket) return;
+socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'text', content:input.value.trim()});
+input.value = '';
 }
-
 async function uploadPhoto() {
-    var fi = document.getElementById('photo-input');
-    if (!fi.files.length || !activeContact) return;
-    var fd = new FormData(); fd.append('file', fi.files[0]); fd.append('type', 'image');
-    var res = await fetch('/api/upload', {method:'POST', body:fd});
-    var data = await res.json();
-    if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'image', content:data.url});
+var fi = document.getElementById('photo-input');
+if (!fi.files.length || !activeContact) return;
+var fd = new FormData(); fd.append('file', fi.files[0]); fd.append('type', 'image');
+var res = await fetch('/api/upload', {method:'POST', body:fd});
+var data = await res.json();
+if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'image', content:data.url});
 else alert("Upload fail: " + (data.error || "Check Cloudinary"));
 fi.value = '';
 }
@@ -315,7 +373,8 @@ var token = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_S
 var zp = ZegoUIKitPrebuilt.create(token);
 zp.joinRoom({container:c, scenario:{mode:ZegoUIKitPrebuilt.OneONoneCall}, turnOnCameraWhenJoining:isVideo, turnOnMicrophoneWhenJoining:true, showMyCameraToggleButton:isVideo, onLeaveRoom:function(){c.style.display='none';c.innerHTML='';}});
 }
-document.getElementById('login-btn').onclick = loginUser;
+document.getElementById('signup-btn').onclick = handleSignUp;
+document.getElementById('signin-btn').onclick = handleSignIn;
 document.getElementById('refresh-btn').onclick = refreshContacts;
 document.getElementById('back-btn').onclick = function() { document.getElementById('sidebar').classList.remove('mobile-hidden'); document.getElementById('chat-area').classList.remove('mobile-active'); };
 document.getElementById('photo-btn').onclick = function() { document.getElementById('photo-input').click(); };
@@ -330,4 +389,3 @@ document.getElementById('decline-call-btn').onclick = function() { document.getE
 
 
 """
-# Ready for Gunicorn
