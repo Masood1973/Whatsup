@@ -6,7 +6,7 @@ from flask_socketio import SocketIO, emit, join_room
 import cloudinary
 import cloudinary.uploader
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder='.')
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'my_whatsapp_secret_key_2026')
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
 
