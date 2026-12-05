@@ -59,7 +59,13 @@ except Exception as e:
 def index():
     zego_app_id = os.environ.get('ZEGO_APP_ID', '0')
     zego_server_secret = os.environ.get('ZEGO_SERVER_SECRET', '')
-    return render_template('index1.html', zego_app_id=zego_app_id, zego_server_secret=zego_server_secret)
+    for fname in ['index.html', 'index1.html', 'templates/index.html', 'templates/index1.html']:
+        if os.path.exists(fname):
+            with open(fname, 'r', encoding='utf-8') as f:
+                html = f.read()
+            html = html.replace('{{ zego_app_id }}', str(zego_app_id)).replace('{{ zego_server_secret }}', str(zego_server_secret))
+            return html
+    return "HTML file nahi mili! GitHub par index.html upload karein.", 404
 
 @app.route('/api/login', methods=['POST'])
 def login():
