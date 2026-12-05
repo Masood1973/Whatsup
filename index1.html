@@ -1,180 +1,200 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My WhatsApp</title>
-    <script src="https://socket.io"></script>
-    <script src="https://unpkg.com"></script>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        body { background: #111b21; color: #e9edef; height: 100vh; display: flex; justify-content: center; align-items: center; }
-        #login-screen { background: #202c33; padding: 30px; border-radius: 12px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
-        #login-screen h2 { color: #00a884; margin-bottom: 20px; }
-        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: none; background: #2a3942; color: white; font-size: 16px; }
-        button { width: 100%; padding: 12px; background: #00a884; color: #111b21; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 10px; }
-        button:hover { background: #06cf9c; }
-        #app-screen { display: none; width: 100%; height: 100vh; max-width: 1200px; background: #0b141a; overflow: hidden; }
-        .sidebar { width: 35%; max-width: 350px; background: #111b21; border-right: 1px solid #2a3942; display: flex; flex-direction: column; }
-        .sidebar-header { background: #202c33; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
-        .contact-list { flex: 1; overflow-y: auto; }
-        .contact-item { padding: 15px; border-bottom: 1px solid #202c33; cursor: pointer; display: flex; align-items: center; gap: 12px; }
-        .contact-item:hover, .contact-item.active { background: #2a3942; }
-        .avatar { width: 45px; height: 45px; border-radius: 50%; background: #00a884; color: #111b21; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 18px; }
-        .chat-area { flex: 1; display: flex; flex-direction: column; background: #0b141a; position: relative; }
-        .chat-header { background: #202c33; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2a3942; }
-        .call-btns { display: flex; gap: 10px; }
-        .icon-btn { background: #2a3942; color: #e9edef; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; width: auto; margin: 0; font-size: 14px; }
-        .icon-btn:hover { background: #00a884; color: #111b21; }
-        .messages-box { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background-image: radial-gradient(#202c33 1px, transparent 1px); background-size: 20px 20px; }
-        .msg { max-width: 70%; padding: 10px 14px; border-radius: 10px; font-size: 15px; position: relative; word-wrap: break-word; }
-        .msg.sent { align-self: flex-end; background: #005c4b; border-top-right-radius: 0; }
-        .msg.received { align-self: flex-start; background: #202c33; border-top-left-radius: 0; }
-        .msg-time { font-size: 11px; color: #8696a0; text-align: right; margin-top: 4px; }
-        .msg img { max-width: 250px; border-radius: 8px; display: block; margin-bottom: 5px; }
-        .download-link { display: inline-block; background: rgba(0,0,0,0.3); color: #53bdeb; padding: 4px 8px; border-radius: 5px; text-decoration: none; font-size: 12px; margin-top: 4px; }
-        .input-bar { background: #202c33; padding: 10px 15px; display: flex; gap: 10px; align-items: center; }
-        .input-bar input[type="text"] { margin: 0; flex: 1; }
-        #recording-status { color: #ff5252; font-weight: bold; display: none; font-size: 14px; }
-        #zego-container { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 1000; }
-        #incoming-call-banner { display: none; position: fixed; top: 20px; right: 20px; background: #202c33; border: 2px solid #00a884; padding: 20px; border-radius: 12px; z-index: 999; box-shadow: 0 4px 15px rgba(0,0,0,0.6); }
-        @media (max-width: 768px) {
-            .sidebar { width: 100%; max-width: none; }
-            .chat-area { display: none; width: 100%; }
-            .chat-area.mobile-active { display: flex; }
-            .sidebar.mobile-hidden { display: none; }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My WhatsApp</title>
+<script src="https://cloudflare.com"></script>
+<script src="https://unpkg.com"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
+body{background:#111b21;color:#e9edef;height:100vh;display:flex;justify-content:center;align-items:center}
+#auth-screen{background:#202c33;padding:30px;border-radius:12px;width:90%;max-width:400px;text-align:center}
+#auth-screen h2{color:#00a884;margin-bottom:15px}
+.tabs{display:flex;margin-bottom:15px;border-radius:8px;overflow:hidden;background:#111b21}
+.tab{flex:1;padding:12px;cursor:pointer;font-weight:bold;color:#8696a0;border:none;background:#111b21}
+.tab.active{background:#00a884;color:#111b21}
+input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;background:#2a3942;color:#fff;font-size:16px}
+.main-btn{width:100%;padding:12px;background:#00a884;color:#111b21;font-weight:bold;border:none;border-radius:8px;cursor:pointer;font-size:16px;margin-top:10px}
+#app-screen{display:none;width:100%;height:100vh;max-width:1200px;background:#0b141a;overflow:hidden}
+.sidebar{width:35%;max-width:350px;background:#111b21;border-right:1px solid #2a3942;display:flex;flex-direction:column}
+.sidebar-header{background:#202c33;padding:15px;display:flex;justify-content:space-between;align-items:center}
+.contact-list{flex:1;overflow-y:auto}
+.contact-item{padding:15px;border-bottom:1px solid #202c33;cursor:pointer;display:flex;align-items:center;gap:12px}
+.contact-item:hover{background:#2a3942}
+.avatar{width:45px;height:45px;border-radius:50%;background:#00a884;color:#111b21;display:flex;justify-content:center;align-items:center;font-weight:bold}
+.chat-area{flex:1;display:flex;flex-direction:column;background:#0b141a}
+.chat-header{background:#202c33;padding:12px 20px;display:flex;justify-content:space-between;align-items:center}
+.icon-btn{background:#2a3942;color:#e9edef;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;width:auto;margin:0}
+.messages-box{flex:1;padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:70%;padding:10px 14px;border-radius:10px;font-size:15px;word-wrap:break-word}
+.msg.sent{align-self:flex-end;background:#005c4b}
+.msg.received{align-self:flex-start;background:#202c33}
+.msg-time{font-size:11px;color:#8696a0;text-align:right;margin-top:4px}
+.msg img{max-width:250px;border-radius:8px;display:block;margin-bottom:5px}
+.download-link{display:inline-block;background:rgba(0,0,0,0.3);color:#53bdeb;padding:4px 8px;border-radius:5px;text-decoration:none;font-size:12px}
+.input-bar{background:#202c33;padding:10px 15px;display:flex;gap:10px;align-items:center}
+.input-bar input[type="text"]{margin:0;flex:1}
+#zego-container{display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:1000}
+#incoming-call-banner{display:none;position:fixed;top:20px;right:20px;background:#202c33;border:2px solid #00a884;padding:20px;border-radius:12px;z-index:999}
+@media(max-width:768px){.sidebar{width:100%;max-width:none}.chat-area{display:none;width:100%}.chat-area.mobile-active{display:flex}.sidebar.mobile-hidden{display:none}}
+</style>
 </head>
 <body>
-
-<div id="login-screen">
-    <h2>💬 My WhatsApp</h2>
-    <input type="text" id="my-name" placeholder="Apna Naam Likhein (e.g. Tahir)">
-    <input type="text" id="my-phone" placeholder="Mobile Number (e.g. 55095540)">
-    <button onclick="loginUser()" id="login-btn">Start Chatting</button>
+<div id="auth-screen">
+<h2>💬 My WhatsApp</h2>
+<div class="tabs">
+<button type="button" class="tab active" id="tab-signin" onclick="showTab('in')">Sign In</button>
+<button type="button" class="tab" id="tab-signup" onclick="showTab('up')">Sign Up</button>
 </div>
-
+<div id="signin-form">
+<input type="text" id="in-phone" placeholder="Mobile Number">
+<input type="password" id="in-pass" placeholder="Password">
+<button type="button" class="main-btn" id="signin-btn" onclick="handleSignIn()">Sign In</button>
+</div>
+<div id="signup-form" style="display:none">
+<input type="text" id="up-name" placeholder="Apna Poora Naam">
+<input type="text" id="up-phone" placeholder="Mobile Number">
+<input type="password" id="up-pass" placeholder="Naya Password Banayein">
+<button type="button" class="main-btn" id="signup-btn" onclick="handleSignUp()">Create Account (Sign Up)</button>
+</div>
+</div>
 <div id="app-screen">
-    <div class="sidebar" id="sidebar">
-        <div class="sidebar-header">
-            <h3 id="display-my-name">Chats</h3>
-            <button class="icon-btn" onclick="refreshContacts()">🔄</button>
-        </div>
-        <div class="contact-list" id="contact-list"></div>
-    </div>
-    <div class="chat-area" id="chat-area">
-        <div class="chat-header">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <button class="icon-btn" onclick="backToContacts()">⬅️</button>
-                <h3 id="chat-with-name">Select a Contact</h3>
-            </div>
-            <div class="call-btns" id="call-controls" style="display:none;">
-                <button class="icon-btn" onclick="startCall(false)">📞 Audio</button>
-                <button class="icon-btn" onclick="startCall(true)">📹 Video</button>
-            </div>
-        </div>
-        <div class="messages-box" id="messages-box"></div>
-        <div class="input-bar" id="input-bar" style="display:none;">
-            <input type="file" id="photo-input" accept="image/*" style="display:none;" onchange="uploadPhoto()">
-            <button class="icon-btn" onclick="document.getElementById('photo-input').click()">📷</button>
-            <button class="icon-btn" id="mic-btn" onclick="toggleRecording()">🎤</button>
-            <span id="recording-status">🔴 Recording...</span>
-            <input type="text" id="msg-input" placeholder="Type a message..." onkeypress="if(event.key==='Enter') sendText()">
-            <button class="icon-btn" onclick="sendText()">➤</button>
-        </div>
-    </div>
+<div class="sidebar" id="sidebar">
+<div class="sidebar-header"><h3 id="display-my-name">Chats</h3><button type="button" class="icon-btn" onclick="refreshContacts()">🔄</button></div>
+<div class="contact-list" id="contact-list"></div>
 </div>
-
+<div class="chat-area" id="chat-area">
+<div class="chat-header">
+<div style="display:flex;align-items:center;gap:10px"><button type="button" class="icon-btn" onclick="backToContacts()">⬅️</button><h3 id="chat-with-name">Select Contact</h3></div>
+<div id="call-controls" style="display:none;gap:10px"><button type="button" class="icon-btn" onclick="startCall(false)">📞 Audio</button><button type="button" class="icon-btn" onclick="startCall(true)">📹 Video</button></div>
+</div>
+<div class="messages-box" id="messages-box"></div>
+<div class="input-bar" id="input-bar" style="display:none">
+<input type="file" id="photo-input" accept="image/*" style="display:none" onchange="uploadPhoto()">
+<button type="button" class="icon-btn" onclick="document.getElementById('photo-input').click()">📷</button>
+<button type="button" class="icon-btn" id="mic-btn" onclick="toggleRecording()">🎤</button>
+<span id="recording-status" style="color:#ff5252;display:none">🔴 Rec...</span>
+<input type="text" id="msg-input" placeholder="Type a message..." onkeypress="if(event.key==='Enter') sendText()">
+<button type="button" class="icon-btn" onclick="sendText()">➤</button>
+</div>
+</div>
+</div>
 <div id="incoming-call-banner">
-    <h4 id="caller-text" style="margin-bottom:10px;">Incoming Call...</h4>
-    <div style="display:flex; gap:10px;">
-        <button style="background:#00a884;" onclick="acceptCall()">Accept</button>
-        <button style="background:#ff5252; color:white;" onclick="declineCall()">Decline</button>
-    </div>
+<h4 id="caller-text" style="margin-bottom:10px">Incoming Call...</h4>
+<div style="display:flex;gap:10px"><button type="button" class="main-btn" onclick="acceptCall()">Accept</button><button type="button" class="main-btn" style="background:#ff5252;color:#fff" onclick="declineCall()">Decline</button></div>
 </div>
-
 <div id="zego-container"></div>
-
 <script>
-    var socket = (typeof io !== 'undefined') ? io() : null;
-    var currentUser = null;
-    var activeContact = null;
-    var mediaRecorder = null;
-    var audioChunks = [];
-    var isRecording = false;
-    var incomingCallData = null;
+var socket = (typeof io !== 'undefined') ? io() : null;
+var currentUser = null;
+var activeContact = null;
+var mediaRecorder = null;
+var audioChunks = new Array();
+var isRecording = false;
+var incomingCallData = null;
+var ZEGO_APP_ID = Number("{{ zego_id }}") || 0;
+var ZEGO_SERVER_SECRET = "{{ zego_sec }}";
 
-    var ZEGO_APP_ID = Number("{{ zego_app_id }}") || 0;
-    var ZEGO_SERVER_SECRET = "{{ zego_server_secret }}";
+function showTab(mode) {
+    if (mode === 'in') {
+        document.getElementById('tab-signin').classList.add('active');
+        document.getElementById('tab-signup').classList.remove('active');
+        document.getElementById('signin-form').style.display = 'block';
+        document.getElementById('signup-form').style.display = 'none';
+    } else {
+        document.getElementById('tab-signup').classList.add('active');
+        document.getElementById('tab-signin').classList.remove('active');
+        document.getElementById('signup-form').style.display = 'block';
+        document.getElementById('signin-form').style.display = 'none';
+    }
+}
 
-    async function loginUser() {
-        var name = document.getElementById('my-name').value.trim();
-        var phone = document.getElementById('my-phone').value.trim();
-        if (!name || !phone) {
-            alert("Naam aur Phone number dono likhein!");
-            return;
-        }
+async function handleSignUp() {
+    var name = document.getElementById('up-name').value.trim();
+    var phone = document.getElementById('up-phone').value.trim();
+    var password = document.getElementById('up-pass').value.trim();
+    if (!name || !phone || !password) return alert("Naam, Number aur Password teeno likhein!");
+    var btn = document.getElementById('signup-btn');
+    btn.innerText = "Creating...";
+    btn.disabled = true;
+    try {
+        var res = await fetch('/api/signup', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name, phone:phone, password:password})});
+        var data = await res.json();
+        btn.innerText = "Create Account (Sign Up)";
+        btn.disabled = false;
+        if (!res.ok || data.error) return alert(data.error || "Sign Up Error");
+        alert(data.message);
+        document.getElementById('in-phone').value = phone;
+        showTab('in');
+    } catch (e) {
+        alert("Error: " + e.message);
+        btn.innerText = "Create Account (Sign Up)";
+        btn.disabled = false;
+    }
+}
 
-        var btn = document.getElementById('login-btn');
-        btn.innerText = "Connecting...";
-        btn.disabled = true;
-
-        try {
-            var res = await fetch('/api/login', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({name: name, phone: phone})
-            });
-            var data = await res.json();
-            if (!res.ok || data.error) {
-                alert("Login Error: " + (data.error || "Server Error"));
-                btn.innerText = "Start Chatting";
-                btn.disabled = false;
-                return;
-            }
-
-            currentUser = data.user;
-            document.getElementById('display-my-name').innerText = currentUser.name;
-            document.getElementById('login-screen').style.display = 'none';
-            document.getElementById('app-screen').style.display = 'flex';
-            if (socket) socket.emit('join', {phone: currentUser.phone});
-            renderContacts(data.contacts);
-        } catch (err) {
-            alert("Error: " + err.message);
-            btn.innerText = "Start Chatting";
+async function handleSignIn() {
+    var phone = document.getElementById('in-phone').value.trim();
+    var password = document.getElementById('in-pass').value.trim();
+    if (!phone || !password) return alert("Mobile Number aur Password likhein!");
+    var btn = document.getElementById('signin-btn');
+    btn.innerText = "Signing In...";
+    btn.disabled = true;
+    try {
+        var res = await fetch('/api/signin', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:phone, password:password})});
+        var data = await res.json();
+        if (!res.ok || data.error) {
+            alert(data.error || "Sign In Error");
+            btn.innerText = "Sign In";
             btn.disabled = false;
-        }
-    }
-
-    async function refreshContacts() {
-        if (!currentUser) return;
-        var res = await fetch('/api/contacts/' + currentUser.phone);
-        var contacts = await res.json();
-        renderContacts(contacts);
-    }
-
-    function renderContacts(contacts) {
-        var list = document.getElementById('contact-list');
-        list.innerHTML = '';
-        if (!contacts || contacts.length === 0) {
-            list.innerHTML = '<p style="padding:20px; color:#8696a0;">Abhi koi aur user register nahi hua. Doosre mobile ya Incognito tab se login karein!</p>';
             return;
         }
-        contacts.forEach(function(c) {
-            var div = document.createElement('div');
-            div.className = 'contact-item';
-            div.innerHTML = '<div class="avatar">' + c.name[0].toUpperCase() + '</div><div><strong>' + c.name + '</strong><br><small style="color:#8696a0;">' + c.phone + '</small></div>';
-            div.onclick = function() { openChat(c); };
-            list.appendChild(div);
-        });
+        currentUser = data.user;
+        document.getElementById('display-my-name').innerText = currentUser.name;
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'flex';
+        if (socket) socket.emit('join', {phone: currentUser.phone});
+        renderContacts(data.contacts);
+    } catch (e) {
+        alert("Error: " + e.message);
+        btn.innerText = "Sign In";
+        btn.disabled = false;
     }
+}
 
-    async function openChat(contact) {
-        activeContact = contact;
-        document.getElementById('chat-with-name').innerText = contact.name;
-        document.getElementById('call-controls').style.display = 'flex';
-        document.getElementById('input-bar').style.display = 'flex';
+async function refreshContacts() {
+    if (!currentUser) return;
+    var res = await fetch('/api/contacts/' + currentUser.phone);
+    renderContacts(await res.json());
+}
+
+function renderContacts(contacts) {
+    var list = document.getElementById('contact-list');
+    list.innerHTML = '';
+    if (!contacts || contacts.length === 0) {
+        list.innerHTML = '<p style="padding:20px;color:#8696a0">Koi aur user nahi mila. Doosre mobile se Sign Up karein!</p>';
+        return;
+    }
+    contacts.forEach(function(c) {
+        var div = document.createElement('div');
+div.className = 'contact-item';
+var av = document.createElement('div');
+av.className = 'avatar';
+av.innerText = c.name.charAt(0).toUpperCase();
+var info = document.createElement('div');
+info.innerText = c.name + ' (' + c.phone + ')';
+div.appendChild(av);
+div.appendChild(info);
+div.onclick = function() { openChat(c); };
+list.appendChild(div);
+});
+}
+async function openChat(contact) {
+activeContact = contact;
+document.getElementById('chat-with-name').innerText = contact.name;
+document.getElementById('call-controls').style.display = 'flex';
+document.getElementById('input-bar').style.display = 'flex';
 document.getElementById('sidebar').classList.add('mobile-hidden');
 document.getElementById('chat-area').classList.add('mobile-active');
 var res = await fetch('/api/messages/' + currentUser.phone + '/' + contact.phone);
@@ -188,26 +208,40 @@ document.getElementById('sidebar').classList.remove('mobile-hidden');
 document.getElementById('chat-area').classList.remove('mobile-active');
 }
 function appendMessage(msg) {
-if (!activeContact) return;
-if (msg.sender !== activeContact.phone && msg.receiver !== activeContact.phone) return;
+if (!activeContact || (msg.sender !== activeContact.phone && msg.receiver !== activeContact.phone)) return;
 var box = document.getElementById('messages-box');
 var div = document.createElement('div');
 div.className = 'msg ' + (msg.sender === currentUser.phone ? 'sent' : 'received');
-var bodyHtml = '';
 if (msg.msg_type === 'text') {
-bodyHtml = '' + msg.content + '';
+var txt = document.createElement('div');
+txt.innerText = msg.content;
+div.appendChild(txt);
 } else if (msg.msg_type === 'image') {
-var downloadUrl = msg.content.replace('/upload/', '/upload/fl_attachment/');
-bodyHtml = '⬇️ Download Photo';
+var img = document.createElement('img');
+img.src = msg.content;
+var dl = document.createElement('a');
+dl.href = msg.content.replace('/upload/', '/upload/fl_attachment/');
+dl.target = '_blank';
+dl.className = 'download-link';
+dl.innerText = '⬇️ Download Photo';
+div.appendChild(img);
+div.appendChild(dl);
 } else if (msg.msg_type === 'audio') {
-bodyHtml = '';
+var aud = document.createElement('audio');
+aud.controls = true;
+aud.src = msg.content;
+aud.style.maxWidth = '220px';
+div.appendChild(aud);
 }
-div.innerHTML = bodyHtml + '' + (msg.time || 'Now') + '';
+var tm = document.createElement('div');
+tm.className = 'msg-time';
+tm.innerText = msg.time || 'Now';
+div.appendChild(tm);
 box.appendChild(div);
 box.scrollTop = box.scrollHeight;
 }
 if (socket) {
-socket.on('receive_message', function(msg) { appendMessage(msg); });
+socket.on('receive_message', appendMessage);
 socket.on('incoming_call', function(data) {
 incomingCallData = data;
 document.getElementById('caller-text').innerText = '📞 ' + data.sender_name + ' (' + (data.isVideo ? 'Video' : 'Audio') + ' Call)';
@@ -216,64 +250,55 @@ document.getElementById('incoming-call-banner').style.display = 'block';
 }
 function sendText() {
 var input = document.getElementById('msg-input');
-var text = input.value.trim();
-if (!text || !activeContact || !socket) return;
-socket.emit('send_message', { sender: currentUser.phone, receiver: activeContact.phone, msg_type: 'text', content: text });
+if (!input.value.trim() || !activeContact || !socket) return;
+socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'text', content:input.value.trim()});
 input.value = '';
 }
 async function uploadPhoto() {
-var fileInput = document.getElementById('photo-input');
-if (!fileInput.files.length || !activeContact) return;
-var formData = new FormData();
-formData.append('file', fileInput.files[0]);
-formData.append('type', 'image');
-var res = await fetch('/api/upload', { method: 'POST', body: formData });
+var fi = document.getElementById('photo-input');
+if (!fi.files.length || !activeContact) return;
+var fd = new FormData();
+fd.append('file', fi.files.item(0));
+fd.append('type', 'image');
+var res = await fetch('/api/upload', {method:'POST', body:fd});
 var data = await res.json();
-if (data.url && socket) {
-socket.emit('send_message', { sender: currentUser.phone, receiver: activeContact.phone, msg_type: 'image', content: data.url });
-} else {
-alert("Photo upload fail: " + (data.error || "Check Cloudinary keys"));
-}
-fileInput.value = '';
+if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'image', content:data.url});
+else alert("Upload fail: " + (data.error || "Check Cloudinary"));
+fi.value = '';
 }
 async function toggleRecording() {
-var micBtn = document.getElementById('mic-btn');
-var status = document.getElementById('recording-status');
+var btn = document.getElementById('mic-btn');
+var st = document.getElementById('recording-status');
 if (!isRecording) {
 try {
-var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+var stream = await navigator.mediaDevices.getUserMedia({audio:true});
 mediaRecorder = new MediaRecorder(stream);
-audioChunks = [];
+audioChunks = new Array();
 mediaRecorder.ondataavailable = function(e) { audioChunks.push(e.data); };
 mediaRecorder.onstop = async function() {
-var audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-var formData = new FormData();
-formData.append('file', audioBlob, 'voice.webm');
-formData.append('type', 'video');
-var res = await fetch('/api/upload', { method: 'POST', body: formData });
+var fd = new FormData();
+fd.append('file', new Blob(audioChunks, {type:'audio/webm'}), 'voice.webm');
+fd.append('type', 'video');
+var res = await fetch('/api/upload', {method:'POST', body:fd});
 var data = await res.json();
-if (data.url && socket) {
-socket.emit('send_message', { sender: currentUser.phone, receiver: activeContact.phone, msg_type: 'audio', content: data.url });
-}
+if (data.url && socket) socket.emit('send_message', {sender:currentUser.phone, receiver:activeContact.phone, msg_type:'audio', content:data.url});
 };
 mediaRecorder.start();
 isRecording = true;
-micBtn.innerText = '⏹️';
-status.style.display = 'inline';
-} catch (err) {
-alert("Mic permission allow karein!");
-}
+btn.innerText = '⏹️';
+st.style.display = 'inline';
+} catch (e) { alert("Mic permission allow karein!"); }
 } else {
 mediaRecorder.stop();
 isRecording = false;
-micBtn.innerText = '🎤';
-status.style.display = 'none';
+btn.innerText = '🎤';
+st.style.display = 'none';
 }
 }
 function startCall(isVideo) {
 if (!activeContact || !socket) return;
-var roomID = [currentUser.phone, activeContact.phone].sort().join('_');
-socket.emit('call_invite', { sender: currentUser.phone, sender_name: currentUser.name, receiver: activeContact.phone, roomID: roomID, isVideo: isVideo });
+var roomID = (currentUser.phone < activeContact.phone) ? (currentUser.phone + '' + activeContact.phone) : (activeContact.phone + '' + currentUser.phone);
+socket.emit('call_invite', {sender:currentUser.phone, sender_name:currentUser.name, receiver:activeContact.phone, roomID:roomID, isVideo:isVideo});
 joinZegoRoom(roomID, isVideo);
 }
 function acceptCall() {
@@ -285,20 +310,10 @@ document.getElementById('incoming-call-banner').style.display = 'none';
 incomingCallData = null;
 }
 function joinZegoRoom(roomID, isVideo) {
-if (typeof ZegoUIKitPrebuilt === 'undefined') {
-alert("ZegoCloud SDK load nahi hua!");
-return;
-}
-var container = document.getElementById('zego-container');
-container.style.display = 'block';
-var kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
-var zp = ZegoUIKitPrebuilt.create(kitToken);
-zp.joinRoom({
-container: container,
-scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
-turnOnCameraWhenJoining: isVideo,
-turnOnMicrophoneWhenJoining: true,
-showMyCameraToggleButton: isVideo,
-onLeaveRoom: function() { container.style.display = 'none'; container.innerHTML = ''; }
-});
+if (typeof ZegoUIKitPrebuilt === 'undefined') return alert("ZegoCloud SDK load nahi hua!");
+var c = document.getElementById('zego-container');
+c.style.display = 'block';
+var token = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
+var zp = ZegoUIKitPrebuilt.create(token);
+zp.joinRoom({container:c, scenario:{mode:ZegoUIKitPrebuilt.OneONoneCall}, turnOnCameraWhenJoining:isVideo, turnOnMicrophoneWhenJoining:true, showMyCameraToggleButton:isVideo, onLeaveRoom:function(){c.style.display='none';c.innerHTML='';}});
 }
