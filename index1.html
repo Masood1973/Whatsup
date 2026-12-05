@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My WhatsApp</title>
-    <script src="https://cloudflare.com"></script>
+    <script src="https://socket.io"></script>
     <script src="https://unpkg.com"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -52,36 +52,36 @@
     <h2>💬 My WhatsApp</h2>
     <input type="text" id="my-name" placeholder="Apna Naam Likhein (e.g. Tahir)">
     <input type="text" id="my-phone" placeholder="Mobile Number (e.g. 55095540)">
-    <button id="login-btn">Start Chatting</button>
+    <button onclick="loginUser()" id="login-btn">Start Chatting</button>
 </div>
 
 <div id="app-screen">
     <div class="sidebar" id="sidebar">
         <div class="sidebar-header">
             <h3 id="display-my-name">Chats</h3>
-            <button class="icon-btn" id="refresh-btn">🔄</button>
+            <button class="icon-btn" onclick="refreshContacts()">🔄</button>
         </div>
         <div class="contact-list" id="contact-list"></div>
     </div>
     <div class="chat-area" id="chat-area">
         <div class="chat-header">
             <div style="display:flex; align-items:center; gap:10px;">
-                <button class="icon-btn" id="back-btn">⬅️</button>
+                <button class="icon-btn" onclick="backToContacts()">⬅️</button>
                 <h3 id="chat-with-name">Select a Contact</h3>
             </div>
             <div class="call-btns" id="call-controls" style="display:none;">
-                <button class="icon-btn" id="audio-call-btn">📞 Audio</button>
-                <button class="icon-btn" id="video-call-btn">📹 Video</button>
+                <button class="icon-btn" onclick="startCall(false)">📞 Audio</button>
+                <button class="icon-btn" onclick="startCall(true)">📹 Video</button>
             </div>
         </div>
         <div class="messages-box" id="messages-box"></div>
         <div class="input-bar" id="input-bar" style="display:none;">
-            <input type="file" id="photo-input" accept="image/*" style="display:none;">
-            <button class="icon-btn" id="photo-btn">📷</button>
-            <button class="icon-btn" id="mic-btn">🎤</button>
+            <input type="file" id="photo-input" accept="image/*" style="display:none;" onchange="uploadPhoto()">
+            <button class="icon-btn" onclick="document.getElementById('photo-input').click()">📷</button>
+            <button class="icon-btn" id="mic-btn" onclick="toggleRecording()">🎤</button>
             <span id="recording-status">🔴 Recording...</span>
-            <input type="text" id="msg-input" placeholder="Type a message...">
-            <button class="icon-btn" id="send-btn">➤</button>
+            <input type="text" id="msg-input" placeholder="Type a message..." onkeypress="if(event.key==='Enter') sendText()">
+            <button class="icon-btn" onclick="sendText()">➤</button>
         </div>
     </div>
 </div>
@@ -89,41 +89,44 @@
 <div id="incoming-call-banner">
     <h4 id="caller-text" style="margin-bottom:10px;">Incoming Call...</h4>
     <div style="display:flex; gap:10px;">
-        <button style="background:#00a884;" id="accept-call-btn">Accept</button>
-        <button style="background:#ff5252; color:white;" id="decline-call-btn">Decline</button>
+        <button style="background:#00a884;" onclick="acceptCall()">Accept</button>
+        <button style="background:#ff5252; color:white;" onclick="declineCall()">Decline</button>
     </div>
 </div>
 
 <div id="zego-container"></div>
 
 <script>
-    const socket = (typeof io !== 'undefined') ? io() : null;
-    let currentUser = null;
-    let activeContact = null;
-    let mediaRecorder = null;
-    let audioChunks = [];
-    let isRecording = false;
-    let incomingCallData = null;
+    var socket = (typeof io !== 'undefined') ? io() : null;
+    var currentUser = null;
+    var activeContact = null;
+    var mediaRecorder = null;
+    var audioChunks = [];
+    var isRecording = false;
+    var incomingCallData = null;
 
-    const ZEGO_APP_ID = Number("{{ zego_app_id }}") || 0;
-    const ZEGO_SERVER_SECRET = "{{ zego_server_secret }}";
+    var ZEGO_APP_ID = Number("{{ zego_app_id }}") || 0;
+    var ZEGO_SERVER_SECRET = "{{ zego_server_secret }}";
 
     async function loginUser() {
-        const name = document.getElementById('my-name').value.trim();
-        const phone = document.getElementById('my-phone').value.trim();
-        if (!name || !phone) return alert("Naam aur Phone number dono likhein!");
+        var name = document.getElementById('my-name').value.trim();
+        var phone = document.getElementById('my-phone').value.trim();
+        if (!name || !phone) {
+            alert("Naam aur Phone number dono likhein!");
+            return;
+        }
 
-        const btn = document.getElementById('login-btn');
+        var btn = document.getElementById('login-btn');
         btn.innerText = "Connecting...";
         btn.disabled = true;
 
         try {
-            const res = await fetch('/api/login', {
+            var res = await fetch('/api/login', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({name, phone})
+                body: JSON.stringify({name: name, phone: phone})
             });
-            const data = await res.json();
+            var data = await res.json();
             if (!res.ok || data.error) {
                 alert("Login Error: " + (data.error || "Server Error"));
                 btn.innerText = "Start Chatting";
@@ -138,7 +141,7 @@
             if (socket) socket.emit('join', {phone: currentUser.phone});
             renderContacts(data.contacts);
         } catch (err) {
-            alert("Network/Database Error: " + err.message);
+            alert("Error: " + err.message);
             btn.innerText = "Start Chatting";
             btn.disabled = false;
         }
@@ -146,23 +149,23 @@
 
     async function refreshContacts() {
         if (!currentUser) return;
-        const res = await fetch('/api/contacts/' + currentUser.phone);
-        const contacts = await res.json();
+        var res = await fetch('/api/contacts/' + currentUser.phone);
+        var contacts = await res.json();
         renderContacts(contacts);
     }
 
     function renderContacts(contacts) {
-        const list = document.getElementById('contact-list');
+        var list = document.getElementById('contact-list');
         list.innerHTML = '';
         if (!contacts || contacts.length === 0) {
             list.innerHTML = '<p style="padding:20px; color:#8696a0;">Abhi koi aur user register nahi hua. Doosre mobile ya Incognito tab se login karein!</p>';
             return;
         }
-        contacts.forEach(c => {
-            const div = document.createElement('div');
+        contacts.forEach(function(c) {
+            var div = document.createElement('div');
             div.className = 'contact-item';
             div.innerHTML = '<div class="avatar">' + c.name[0].toUpperCase() + '</div><div><strong>' + c.name + '</strong><br><small style="color:#8696a0;">' + c.phone + '</small></div>';
-            div.onclick = () => openChat(c);
+            div.onclick = function() { openChat(c); };
             list.appendChild(div);
         });
     }
@@ -172,25 +175,29 @@
         document.getElementById('chat-with-name').innerText = contact.name;
         document.getElementById('call-controls').style.display = 'flex';
         document.getElementById('input-bar').style.display = 'flex';
-        document.getElementById('sidebar').classList.add('mobile-hidden');
-        document.getElementById('chat-area').classList.add('mobile-active');
-const res = await fetch('/api/messages/' + currentUser.phone + '/' + contact.phone);
-const msgs = await res.json();
-const box = document.getElementById('messages-box');
+document.getElementById('sidebar').classList.add('mobile-hidden');
+document.getElementById('chat-area').classList.add('mobile-active');
+var res = await fetch('/api/messages/' + currentUser.phone + '/' + contact.phone);
+var msgs = await res.json();
+var box = document.getElementById('messages-box');
 box.innerHTML = '';
 msgs.forEach(appendMessage);
+}
+function backToContacts() {
+document.getElementById('sidebar').classList.remove('mobile-hidden');
+document.getElementById('chat-area').classList.remove('mobile-active');
 }
 function appendMessage(msg) {
 if (!activeContact) return;
 if (msg.sender !== activeContact.phone && msg.receiver !== activeContact.phone) return;
-const box = document.getElementById('messages-box');
-const div = document.createElement('div');
+var box = document.getElementById('messages-box');
+var div = document.createElement('div');
 div.className = 'msg ' + (msg.sender === currentUser.phone ? 'sent' : 'received');
-let bodyHtml = '';
+var bodyHtml = '';
 if (msg.msg_type === 'text') {
 bodyHtml = '' + msg.content + '';
 } else if (msg.msg_type === 'image') {
-const downloadUrl = msg.content.replace('/upload/', '/upload/fl_attachment/');
+var downloadUrl = msg.content.replace('/upload/', '/upload/fl_attachment/');
 bodyHtml = '⬇️ Download Photo';
 } else if (msg.msg_type === 'audio') {
 bodyHtml = '';
@@ -200,28 +207,28 @@ box.appendChild(div);
 box.scrollTop = box.scrollHeight;
 }
 if (socket) {
-socket.on('receive_message', (msg) => { appendMessage(msg); });
-socket.on('incoming_call', (data) => {
+socket.on('receive_message', function(msg) { appendMessage(msg); });
+socket.on('incoming_call', function(data) {
 incomingCallData = data;
 document.getElementById('caller-text').innerText = '📞 ' + data.sender_name + ' (' + (data.isVideo ? 'Video' : 'Audio') + ' Call)';
 document.getElementById('incoming-call-banner').style.display = 'block';
 });
 }
 function sendText() {
-const input = document.getElementById('msg-input');
-const text = input.value.trim();
+var input = document.getElementById('msg-input');
+var text = input.value.trim();
 if (!text || !activeContact || !socket) return;
 socket.emit('send_message', { sender: currentUser.phone, receiver: activeContact.phone, msg_type: 'text', content: text });
 input.value = '';
 }
 async function uploadPhoto() {
-const fileInput = document.getElementById('photo-input');
+var fileInput = document.getElementById('photo-input');
 if (!fileInput.files.length || !activeContact) return;
-const formData = new FormData();
+var formData = new FormData();
 formData.append('file', fileInput.files[0]);
 formData.append('type', 'image');
-const res = await fetch('/api/upload', { method: 'POST', body: formData });
-const data = await res.json();
+var res = await fetch('/api/upload', { method: 'POST', body: formData });
+var data = await res.json();
 if (data.url && socket) {
 socket.emit('send_message', { sender: currentUser.phone, receiver: activeContact.phone, msg_type: 'image', content: data.url });
 } else {
@@ -230,21 +237,21 @@ alert("Photo upload fail: " + (data.error || "Check Cloudinary keys"));
 fileInput.value = '';
 }
 async function toggleRecording() {
-const micBtn = document.getElementById('mic-btn');
-const status = document.getElementById('recording-status');
+var micBtn = document.getElementById('mic-btn');
+var status = document.getElementById('recording-status');
 if (!isRecording) {
 try {
-const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 mediaRecorder = new MediaRecorder(stream);
 audioChunks = [];
-mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
-mediaRecorder.onstop = async () => {
-const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-const formData = new FormData();
+mediaRecorder.ondataavailable = function(e) { audioChunks.push(e.data); };
+mediaRecorder.onstop = async function() {
+var audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+var formData = new FormData();
 formData.append('file', audioBlob, 'voice.webm');
 formData.append('type', 'video');
-const res = await fetch('/api/upload', { method: 'POST', body: formData });
-const data = await res.json();
+var res = await fetch('/api/upload', { method: 'POST', body: formData });
+var data = await res.json();
 if (data.url && socket) {
 socket.emit('send_message', { sender: currentUser.phone, receiver: activeContact.phone, msg_type: 'audio', content: data.url });
 }
@@ -265,44 +272,33 @@ status.style.display = 'none';
 }
 function startCall(isVideo) {
 if (!activeContact || !socket) return;
-const roomID = [currentUser.phone, activeContact.phone].sort().join('_');
+var roomID = [currentUser.phone, activeContact.phone].sort().join('_');
 socket.emit('call_invite', { sender: currentUser.phone, sender_name: currentUser.name, receiver: activeContact.phone, roomID: roomID, isVideo: isVideo });
 joinZegoRoom(roomID, isVideo);
 }
+function acceptCall() {
+document.getElementById('incoming-call-banner').style.display = 'none';
+if (incomingCallData) joinZegoRoom(incomingCallData.roomID, incomingCallData.isVideo);
+}
+function declineCall() {
+document.getElementById('incoming-call-banner').style.display = 'none';
+incomingCallData = null;
+}
 function joinZegoRoom(roomID, isVideo) {
-if (typeof ZegoUIKitPrebuilt === 'undefined') return alert("ZegoCloud SDK load nahi hua!");
-const container = document.getElementById('zego-container');
+if (typeof ZegoUIKitPrebuilt === 'undefined') {
+alert("ZegoCloud SDK load nahi hua!");
+return;
+}
+var container = document.getElementById('zego-container');
 container.style.display = 'block';
-const kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
-const zp = ZegoUIKitPrebuilt.create(kitToken);
+var kitToken = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
+var zp = ZegoUIKitPrebuilt.create(kitToken);
 zp.joinRoom({
 container: container,
 scenario: { mode: ZegoUIKitPrebuilt.OneONoneCall },
 turnOnCameraWhenJoining: isVideo,
 turnOnMicrophoneWhenJoining: true,
 showMyCameraToggleButton: isVideo,
-onLeaveRoom: () => { container.style.display = 'none'; container.innerHTML = ''; }
+onLeaveRoom: function() { container.style.display = 'none'; container.innerHTML = ''; }
 });
 }
-// Attach Event Listeners Safely
-document.getElementById('login-btn').addEventListener('click', loginUser);
-document.getElementById('refresh-btn').addEventListener('click', refreshContacts);
-document.getElementById('back-btn').addEventListener('click', () => {
-document.getElementById('sidebar').classList.remove('mobile-hidden');
-document.getElementById('chat-area').classList.remove('mobile-active');
-});
-document.getElementById('photo-btn').addEventListener('click', () => document.getElementById('photo-input').click());
-document.getElementById('photo-input').addEventListener('change', uploadPhoto);
-document.getElementById('mic-btn').addEventListener('click', toggleRecording);
-document.getElementById('send-btn').addEventListener('click', sendText);
-document.getElementById('msg-input').addEventListener('keypress', (e) => { if (e.key === 'Enter') sendText(); });
-document.getElementById('audio-call-btn').addEventListener('click', () => startCall(false));
-document.getElementById('video-call-btn').addEventListener('click', () => startCall(true));
-document.getElementById('accept-call-btn').addEventListener('click', () => {
-document.getElementById('incoming-call-banner').style.display = 'none';
-if (incomingCallData) joinZegoRoom(incomingCallData.roomID, incomingCallData.isVideo);
-});
-document.getElementById('decline-call-btn').addEventListener('click', () => {
-document.getElementById('incoming-call-banner').style.display = 'none';
-incomingCallData = null;
-});
