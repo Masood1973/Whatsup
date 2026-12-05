@@ -146,7 +146,7 @@ def index():
     z_id = os.environ.get('ZEGO_APP_ID', '0')
     z_sec = os.environ.get('ZEGO_SERVER_SECRET', '')
     return HTML_CODE.replace('ZEGO_ID_PLACEHOLDER', str(z_id)).replace('ZEGO_SEC_PLACEHOLDER', str(z_sec))
-HTML_CODE = """<!DOCTYPE html>
+HTML_CODE = r"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="UTF-8">
