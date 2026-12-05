@@ -3,96 +3,117 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Whatsup</title>
-    <script src="https://cloudflare.com"></script>
+    <title>My WhatsApp</title>
+    <script src="https://socket.io"></script>
     <script src="https://unpkg.com"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
         body { background: #111b21; color: #e9edef; height: 100vh; display: flex; justify-content: center; align-items: center; }
-        #auth-screen { background: #202c33; padding: 30px; border-radius: 12px; width: 90%; max-width: 400px; text-align: center; }
-        #auth-screen h2 { color: #00a884; margin-bottom: 15px; }
-        .tabs { display: flex; margin-bottom: 15px; border-radius: 8px; overflow: hidden; background: #111b21; }
-        .tab { flex: 1; padding: 12px; cursor: pointer; font-weight: bold; color: #8696a0; border: none; background: #111b21; font-size: 15px; }
-        .tab.active { background: #00a884; color: #111b21; }
-        input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: none; background: #2a3942; color: #fff; font-size: 16px; }
-        .main-btn { width: 100%; padding: 12px; background: #00a884; color: #111b21; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+        #auth-screen { background: #202c33; padding: 25px; border-radius: 12px; width: 90%; max-width: 380px; text-align: center; }
+        h2 { color: #00a884; margin-bottom: 15px; }
+        .tab-bar { display: flex; gap: 8px; margin-bottom: 15px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; border-radius: 8px; background: #2a3942; color: #8696a0; font-weight: bold; cursor: pointer; font-size: 15px; }
+        .tab-btn.active { background: #00a884; color: #111b21; }
+        input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: none; background: #2a3942; color: #fff; font-size: 15px; }
+        .submit-btn { width: 100%; padding: 12px; background: #00a884; color: #111b21; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 10px; }
         #app-screen { display: none; width: 100%; height: 100vh; max-width: 1200px; background: #0b141a; overflow: hidden; }
         .sidebar { width: 35%; max-width: 350px; background: #111b21; border-right: 1px solid #2a3942; display: flex; flex-direction: column; }
         .sidebar-header { background: #202c33; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
         .contact-list { flex: 1; overflow-y: auto; }
         .contact-item { padding: 15px; border-bottom: 1px solid #202c33; cursor: pointer; display: flex; align-items: center; gap: 12px; }
         .contact-item:hover { background: #2a3942; }
-        .avatar { width: 45px; height: 45px; border-radius: 50%; background: #00a884; color: #111b21; display: flex; justify-content: center; align-items: center; font-weight: bold; }
+        .avatar { width: 42px; height: 42px; border-radius: 50%; background: #00a884; color: #111b21; display: flex; justify-content: center; align-items: center; font-weight: bold; }
         .chat-area { flex: 1; display: flex; flex-direction: column; background: #0b141a; }
-        .chat-header { background: #202c33; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
-        .icon-btn { background: #2a3942; color: #e9edef; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; width: auto; margin: 0; }
-        .messages-box { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-        .msg { max-width: 70%; padding: 10px 14px; border-radius: 10px; font-size: 15px; word-wrap: break-word; }
+        .chat-header { background: #202c33; padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; }
+        .icon-btn { background: #2a3942; color: #e9edef; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+        .messages-box { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .msg { max-width: 75%; padding: 10px 14px; border-radius: 10px; font-size: 15px; word-wrap: break-word; }
         .msg.sent { align-self: flex-end; background: #005c4b; }
         .msg.received { align-self: flex-start; background: #202c33; }
-        .msg-time { font-size: 11px; color: #8696a0; text-align: right; margin-top: 4px; }
-        .msg img { max-width: 250px; border-radius: 8px; display: block; margin-bottom: 5px; }
-        .download-link { display: inline-block; background: rgba(0,0,0,0.3); color: #53bdeb; padding: 4px 8px; border-radius: 5px; text-decoration: none; font-size: 12px; }
-        .input-bar { background: #202c33; padding: 10px 15px; display: flex; gap: 10px; align-items: center; }
+        .msg-time { font-size: 10px; color: #8696a0; text-align: right; margin-top: 4px; }
+        .msg img { max-width: 220px; border-radius: 8px; display: block; margin-bottom: 5px; }
+        .download-link { display: inline-block; background: rgba(0,0,0,0.4); color: #53bdeb; padding: 4px 8px; border-radius: 5px; text-decoration: none; font-size: 12px; }
+        .input-bar { background: #202c33; padding: 10px; display: flex; gap: 8px; align-items: center; }
         .input-bar input[type="text"] { margin: 0; flex: 1; }
         #zego-container { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 1000; }
-        #incoming-call-banner { display: none; position: fixed; top: 20px; right: 20px; background: #202c33; border: 2px solid #00a884; padding: 20px; border-radius: 12px; z-index: 999; }
-        @media(max-width:768px) { .sidebar { width: 100%; max-width: none; } .chat-area { display: none; width: 100%; } .chat-area.mobile-active { display: flex; } .sidebar.mobile-hidden { display: none; } }
+        #incoming-call-banner { display: none; position: fixed; top: 20px; right: 20px; background: #202c33; border: 2px solid #00a884; padding: 15px; border-radius: 12px; z-index: 999; }
+        @media(max-width:768px) {
+            .sidebar { width: 100%; max-width: none; }
+            .chat-area { display: none; width: 100%; }
+            .chat-area.mobile-active { display: flex; }
+            .sidebar.mobile-hidden { display: none; }
+        }
     </style>
 </head>
 <body>
-    <div id="auth-screen">
-        <h2>💬 My Whatsup</h2>
-        <div class="tabs">
-            <button type="button" class="tab active" id="tab-signin">Sign In</button>
-            <button type="button" class="tab" id="tab-signup">Sign Up</button>
-        </div>
-        <div id="signin-form">
-            <input type="text" id="in-phone" placeholder="Mobile Number">
-            <input type="password" id="in-pass" placeholder="Password">
-            <button type="button" class="main-btn" id="signin-btn">Sign In</button>
-        </div>
-        <div id="signup-form" style="display:none;">
-            <input type="text" id="up-name" placeholder="Apna Poora Naam">
-            <input type="text" id="up-phone" placeholder="Mobile Number">
-            <input type="password" id="up-pass" placeholder="Naya Password Banayein">
-            <button type="button" class="main-btn" id="signup-btn">Create Account (Sign Up)</button>
-        </div>
+
+<div id="auth-screen">
+    <h2>💬 My WhatsApp</h2>
+    <div class="tab-bar">
+        <button type="button" class="tab-btn active" id="btn-tab-in">Sign In</button>
+        <button type="button" class="tab-btn" id="btn-tab-up">Sign Up</button>
     </div>
 
-    <div id="app-screen">
-        <div class="sidebar" id="sidebar">
-            <div class="sidebar-header"><h3 id="display-my-name">Chats</h3><button type="button" class="icon-btn" id="refresh-btn">🔄</button></div>
-            <div class="contact-list" id="contact-list"></div>
+    <div id="box-signin">
+        <input type="text" id="in-phone" placeholder="Mobile Number">
+        <input type="password" id="in-pass" placeholder="Password">
+        <button type="button" class="submit-btn" id="btn-signin">Sign In</button>
+    </div>
+
+    <div id="box-signup" style="display:none;">
+        <input type="text" id="up-name" placeholder="Apna Naam">
+        <input type="text" id="up-phone" placeholder="Mobile Number">
+        <input type="password" id="up-pass" placeholder="Naya Password">
+        <button type="button" class="submit-btn" id="btn-signup">Create Account</button>
+    </div>
+</div>
+
+<div id="app-screen">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3 id="my-display-name">Chats</h3>
+            <button type="button" class="icon-btn" id="btn-refresh">🔄</button>
         </div>
-        <div class="chat-area" id="chat-area">
-            <div class="chat-header">
-                <div style="display:flex;align-items:center;gap:10px;"><button type="button" class="icon-btn" id="back-btn">⬅️</button><h3 id="chat-with-name">Select Contact</h3></div>
-                <div id="call-controls" style="display:none;gap:10px;"><button type="button" class="icon-btn" id="audio-call-btn">📞 Audio</button><button type="button" class="icon-btn" id="video-call-btn">📹 Video</button></div>
+        <div class="contact-list" id="contact-list"></div>
+    </div>
+
+    <div class="chat-area" id="chat-area">
+        <div class="chat-header">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <button type="button" class="icon-btn" id="btn-back">⬅️</button>
+                <h3 id="chat-partner-name">Select Contact</h3>
             </div>
-            <div class="messages-box" id="messages-box"></div>
-            <div class="input-bar" id="input-bar" style="display:none;">
-                <input type="file" id="photo-input" accept="image/*" style="display:none;">
-                <button type="button" class="icon-btn" id="photo-btn">📷</button>
-                <button type="button" class="icon-btn" id="mic-btn">🎤</button>
-                <span id="recording-status" style="color:#ff5252;display:none;">🔴 Rec...</span>
-                <input type="text" id="msg-input" placeholder="Type a message...">
-                <button type="button" class="icon-btn" id="send-btn">➤</button>
+            <div id="call-controls" style="display:none;gap:8px;">
+                <button type="button" class="icon-btn" id="btn-audio">📞 Audio</button>
+                <button type="button" class="icon-btn" id="btn-video">📹 Video</button>
             </div>
         </div>
+        <div class="messages-box" id="messages-box"></div>
+        <div class="input-bar" id="input-bar" style="display:none;">
+            <input type="file" id="photo-input" accept="image/*" style="display:none;">
+            <button type="button" class="icon-btn" id="btn-photo">📷</button>
+            <button type="button" class="icon-btn" id="btn-mic">🎤</button>
+            <span id="rec-label" style="color:#ff5252;display:none;font-size:13px;">🔴 Rec...</span>
+            <input type="text" id="msg-input" placeholder="Message...">
+            <button type="button" class="icon-btn" id="btn-send">➤</button>
+        </div>
     </div>
+</div>
 
-    <div id="incoming-call-banner">
-        <h4 id="caller-text" style="margin-bottom:10px;">Incoming Call...</h4>
-        <div style="display:flex;gap:10px;"><button type="button" class="main-btn" id="accept-call-btn">Accept</button><button type="button" class="main-btn" style="background:#ff5252;color:#fff;" id="decline-call-btn">Decline</button></div>
+<div id="incoming-call-banner">
+    <h4 id="caller-info" style="margin-bottom:10px;">Incoming Call...</h4>
+    <div style="display:flex;gap:10px;">
+        <button type="button" class="submit-btn" id="btn-accept">Accept</button>
+        <button type="button" class="submit-btn" style="background:#ff5252;color:#fff;" id="btn-decline">Decline</button>
     </div>
+</div>
 
-    <div id="zego-container"></div>
+<div id="zego-container"></div>
 
-    <script>
-        window.ZEGO_APP_ID = Number("{{ zego_id }}") || 0;
-        window.ZEGO_SERVER_SECRET = "{{ zego_sec }}";
-    </script>
-    <script src="/static/app.js"></script>
+<script>
+    window.APP_ZEGO_ID = Number("{{ zego_id }}") || 0;
+    window.APP_ZEGO_SEC = "{{ zego_sec }}";
+</script>
+<script src="/static/app.js"></script>
 </body>
 </html>
