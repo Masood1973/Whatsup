@@ -296,24 +296,30 @@ st.style.display = 'none';
 }
 }
 function startCall(isVideo) {
-if (!activeContact || !socket) return;
-var roomID = (currentUser.phone < activeContact.phone) ? (currentUser.phone + '' + activeContact.phone) : (activeContact.phone + '' + currentUser.phone);
-socket.emit('call_invite', {sender:currentUser.phone, sender_name:currentUser.name, receiver:activeContact.phone, roomID:roomID, isVideo:isVideo});
-joinZegoRoom(roomID, isVideo);
+    if (!activeContact || !socket) return;
+    var roomID = (currentUser.phone < activeContact.phone) ? (currentUser.phone + "_" + activeContact.phone) : (activeContact.phone + "_" + currentUser.phone);
+    socket.emit('call_invite', {sender:currentUser.phone, sender_name:currentUser.name, receiver:activeContact.phone, roomID:roomID, isVideo:isVideo});
+    joinZegoRoom(roomID, isVideo);
 }
+
 function acceptCall() {
-document.getElementById('incoming-call-banner').style.display = 'none';
-if (incomingCallData) joinZegoRoom(incomingCallData.roomID, incomingCallData.isVideo);
+    document.getElementById('incoming-call-banner').style.display = 'none';
+    if (incomingCallData) joinZegoRoom(incomingCallData.roomID, incomingCallData.isVideo);
 }
+
 function declineCall() {
-document.getElementById('incoming-call-banner').style.display = 'none';
-incomingCallData = null;
+    document.getElementById('incoming-call-banner').style.display = 'none';
+    incomingCallData = null;
 }
+
 function joinZegoRoom(roomID, isVideo) {
-if (typeof ZegoUIKitPrebuilt === 'undefined') return alert("ZegoCloud SDK load nahi hua!");
-var c = document.getElementById('zego-container');
-c.style.display = 'block';
-var token = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
-var zp = ZegoUIKitPrebuilt.create(token);
-zp.joinRoom({container:c, scenario:{mode:ZegoUIKitPrebuilt.OneONoneCall}, turnOnCameraWhenJoining:isVideo, turnOnMicrophoneWhenJoining:true, showMyCameraToggleButton:isVideo, onLeaveRoom:function(){c.style.display='none';c.innerHTML='';}});
+    if (typeof ZegoUIKitPrebuilt === 'undefined') return alert("ZegoCloud SDK load nahi hua!");
+    var c = document.getElementById('zego-container');
+    c.style.display = 'block';
+    var token = ZegoUIKitPrebuilt.generateKitTokenForTest(ZEGO_APP_ID, ZEGO_SERVER_SECRET, roomID, currentUser.phone, currentUser.name);
+    var zp = ZegoUIKitPrebuilt.create(token);
+    zp.joinRoom({container:c, scenario:{mode:ZegoUIKitPrebuilt.OneONoneCall}, turnOnCameraWhenJoining:isVideo, turnOnMicrophoneWhenJoining:true, showMyCameraToggleButton:isVideo, onLeaveRoom:function(){c.style.display='none';c.innerHTML='';}});
 }
+</script>
+</body>
+</html>
