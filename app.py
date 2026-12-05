@@ -330,6 +330,4 @@ document.getElementById('decline-call-btn').onclick = function() { document.getE
 
 
 """
-if name == 'main':
-port = int(os.environ.get('PORT', 5000))
-socketio.run(app, host='0.0.0.0', port=port)
+# Ready for Gunicorn
